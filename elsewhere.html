@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Elsewhere</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --anthropic-dark:       #141413;
+      --anthropic-light:      #faf9f5;
+      --anthropic-mid-gray:   #b0aea5;
+      --anthropic-light-gray: #e8e6dc;
+      --anthropic-orange:     #d97757;
+      --anthropic-blue:       #6a9bcc;
+      --anthropic-green:      #788c5d;
+      --body-bg-start:        #faf9f5;
+      --body-bg-end:          #f0ede4;
+      --sidebar-bg:           rgba(255,255,255,0.96);
+      --sidebar-shadow:       0 10px 30px rgba(20,20,19,0.10);
+    }
+    [data-theme="dark"] {
+      --anthropic-dark:       #e8e5dc;
+      --anthropic-light:      #1c1b18;
+      --anthropic-mid-gray:   #6a6860;
+      --anthropic-light-gray: #2c2b27;
+      --body-bg-start:        #141413;
+      --body-bg-end:          #1a1916;
+      --sidebar-bg:           rgba(24,23,20,0.97);
+      --sidebar-shadow:       0 10px 30px rgba(0,0,0,0.40);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, var(--body-bg-start) 0%, var(--body-bg-end) 100%);
+      min-height: 100vh;
+      color: var(--anthropic-dark);
+      transition: background 0.3s, color 0.3s;
+    }
+    .container {
+      display: flex;
+      min-height: 100vh;
+      padding: 20px;
+      gap: 20px;
+      align-items: flex-start;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 272px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      backdrop-filter: blur(10px);
+      padding: 22px;
+      border-radius: 12px;
+      box-shadow: var(--sidebar-shadow);
+      overflow-y: auto;
+      max-height: calc(100vh - 40px);
+      position: sticky;
+      top: 20px;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .sidebar-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 5px;
+    }
+    .sidebar h1 {
+      font-family: 'Lora', serif;
+      font-size: 19px;
+      font-weight: 500;
+      color: var(--anthropic-dark);
+      line-height: 1.2;
+    }
+    .dark-toggle {
+      background: none;
+      border: 1px solid var(--anthropic-light-gray);
+      border-radius: 6px;
+      width: 28px; height: 28px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      margin-left: 8px;
+      transition: border-color 0.15s, background 0.15s;
+      color: var(--anthropic-dark);
+    }
+    .dark-toggle:hover { border-color: var(--anthropic-orange); background: rgba(217,119,87,0.1); }
+    .subtitle {
+      color: var(--anthropic-mid-gray);
+      font-size: 11px;
+      margin-bottom: 22px;
+      line-height: 1.55;
+    }
+
+    .control-section { margin-bottom: 22px; }
+    .control-section h3 {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--anthropic-dark);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .control-section h3::before { content: '•'; color: var(--anthropic-orange); }
+
+    /* Seed */
+    .seed-input {
+      width: 100%;
+      background: var(--anthropic-light);
+      padding: 9px 12px;
+      border-radius: 7px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      margin-bottom: 9px;
+      border: 1px solid var(--anthropic-light-gray);
+      text-align: center;
+      color: var(--anthropic-dark);
+      transition: background 0.3s, border-color 0.15s, color 0.3s;
+    }
+    .seed-input:focus { outline: none; border-color: var(--anthropic-orange); }
+
+    /* Background swatches */
+    .bg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .bg-btn {
+      height: 30px; border-radius: 6px; cursor: pointer;
+      border: 2px solid transparent; transition: border-color 0.15s;
+      font-size: 9px; color: rgba(255,255,255,0.55);
+      font-family: 'Poppins', sans-serif; font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+    .bg-btn.active { border-color: var(--anthropic-orange); }
+    .bg-btn:hover  { border-color: rgba(255,255,255,0.35); }
+
+    /* Toggle pill */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .toggle-row label { font-size: 11px; font-weight: 500; color: var(--anthropic-dark); margin: 0; display: flex; align-items: center; gap: 6px; }
+    .city-count {
+      background: var(--anthropic-light-gray); color: var(--anthropic-mid-gray);
+      border-radius: 8px; padding: 1px 7px;
+      font-size: 9px; font-family: 'Courier New', monospace; font-weight: 700; letter-spacing: 0.03em;
+    }
+    .toggle-pill {
+      background: var(--anthropic-light-gray); color: var(--anthropic-mid-gray);
+      border: none; border-radius: 10px; padding: 3px 11px;
+      font-size: 10px; font-family: 'Poppins', sans-serif; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; flex-shrink: 0;
+    }
+    .toggle-pill.on { background: var(--anthropic-orange); color: white; }
+
+    /* Custom color pickers */
+    .custom-pickers { display: none; margin-top: 8px; }
+    .picker-row { display: flex; gap: 5px; }
+    .color-picker {
+      flex: 1; height: 28px; border: 1px solid var(--anthropic-light-gray);
+      border-radius: 5px; cursor: pointer; padding: 2px; background: transparent;
+    }
+
+    /* Featured seed cards */
+    .seed-samples { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .seed-sample-btn {
+      border: 1px solid var(--anthropic-light-gray);
+      border-radius: 7px;
+      cursor: pointer;
+      padding: 7px 8px 6px;
+      background: transparent;
+      transition: all 0.14s;
+      text-align: left;
+      font-family: 'Poppins', sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .seed-sample-btn:hover { border-color: var(--anthropic-orange); background: rgba(217,119,87,0.07); }
+    .seed-sample-btn.active { border-color: var(--anthropic-orange); background: rgba(217,119,87,0.13); }
+    .seed-num {
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--anthropic-dark);
+    }
+    .seed-lbl {
+      font-size: 9px;
+      color: var(--anthropic-mid-gray);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .seed-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+
+    /* Controls */
+    .control-group { margin-bottom: 14px; }
+    .control-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--anthropic-dark);
+      margin-bottom: 5px;
+    }
+    .slider-container { display: flex; align-items: center; gap: 9px; }
+    .slider-container input[type="range"] {
+      flex: 1;
+      height: 3px;
+      background: var(--anthropic-light-gray);
+      border-radius: 2px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    .slider-container input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px; height: 13px;
+      background: var(--anthropic-orange);
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .slider-container input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    .slider-container input[type="range"]::-moz-range-thumb {
+      width: 13px; height: 13px;
+      background: var(--anthropic-orange);
+      border-radius: 50%; border: none; cursor: pointer;
+    }
+    .value-display {
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      color: var(--anthropic-mid-gray);
+      min-width: 38px;
+      text-align: right;
+    }
+
+    /* Palette */
+    .palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .palette-btn {
+      border: 1px solid var(--anthropic-light-gray);
+      border-radius: 7px;
+      cursor: pointer;
+      padding: 5px 5px 4px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 10px;
+      color: var(--anthropic-mid-gray);
+      background: transparent;
+      transition: all 0.14s;
+      text-align: center;
+    }
+    [data-theme="dark"] .slider-container input[type="range"] {
+      background: var(--anthropic-light-gray);
+    }
+    .palette-btn:hover { border-color: var(--anthropic-orange); color: var(--anthropic-dark); }
+    .palette-btn.active {
+      border-color: var(--anthropic-orange);
+      color: var(--anthropic-dark);
+      background: rgba(217,119,87,0.07);
+    }
+    .palette-swatch { display: flex; gap: 2px; margin-bottom: 3px; justify-content: center; }
+    .swatch-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* Buttons */
+    .button {
+      background: var(--anthropic-orange);
+      color: white; border: none;
+      padding: 8px 12px; border-radius: 6px;
+      font-size: 11px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s;
+      width: 100%; margin-bottom: 5px;
+      font-family: 'Poppins', sans-serif;
+    }
+    .button:hover { background: #c86641; transform: translateY(-1px); }
+    .button:active { transform: translateY(0); }
+    .button.secondary { background: var(--anthropic-blue); }
+    .button.secondary:hover { background: #5a8bb8; }
+    .button.tertiary { background: var(--anthropic-green); }
+    .button.tertiary:hover { background: #6b7b52; }
+    .button-row { display: flex; gap: 6px; }
+    .button-row .button { flex: 1; }
+
+    /* Canvas area */
+    .canvas-area {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-width: 0;
+      min-height: 0;
+    }
+    #canvas-container {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(20,20,19,0.28);
+    }
+    #canvas-container canvas {
+      display: block;
+    }
+
+    /* GIF progress */
+    .gif-progress {
+      display: none;
+      margin-top: 8px;
+    }
+    .gif-progress-track {
+      background: var(--anthropic-light-gray);
+      border-radius: 4px;
+      height: 6px;
+      overflow: hidden;
+      margin-bottom: 5px;
+    }
+    .gif-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--anthropic-orange);
+      border-radius: 4px;
+      transition: width 0.1s linear;
+    }
+    .gif-progress-label {
+      font-size: 10px;
+      color: var(--anthropic-mid-gray);
+      font-family: 'Courier New', monospace;
+      text-align: center;
+    }
+    .button.recording {
+      background: #a04040;
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.7; }
+    }
+
+    @media (max-width: 780px) {
+      .container { flex-direction: column; }
+      .sidebar { width: 100%; position: static; max-height: none; }
+    }
+    /* ── WORLD MAP INSET ── */
+    #minimap-panel {
+      position: absolute; bottom: 18px; left: 18px;
+      background: rgba(8, 10, 18, 0.74);
+      border: 1px solid rgba(150, 160, 190, 0.28);
+      border-radius: 5px; padding: 8px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.55);
+      z-index: 6;
+    }
+    #minimap-label {
+      font-size: 8px; letter-spacing: 0.28em; text-transform: uppercase;
+      opacity: 0.6; margin-bottom: 6px; cursor: pointer; user-select: none;
+      font-family: inherit;
+    }
+    #minimap-label:hover { opacity: 0.95; }
+    #minimap {
+      display: block; width: 236px; height: auto;
+      border: 1px solid rgba(150,160,190,0.18); border-radius: 2px;
+    }
+    #minimap-panel.collapsed #minimap { display: none; }
+    #minimap-panel.collapsed { padding-bottom: 6px; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>Elsewhere</h1>
+      <button class="dark-toggle" id="dark-toggle" onclick="toggleDarkMode()" title="Toggle dark mode">☀</button>
+    </div>
+    <div class="subtitle">
+      Each seed opens a door to a different world — a universe that exists only as long as you're watching it.
+    </div>
+
+    <!-- SEED -->
+    <div class="control-section">
+      <h3>Seed</h3>
+      <input type="number" id="seed-input" class="seed-input" value="12345" onchange="updateSeed()">
+      <div class="seed-controls">
+        <button class="button secondary" onclick="previousSeed()">← Prev</button>
+        <button class="button secondary" onclick="nextSeed()">Next →</button>
+      </div>
+      <button class="button tertiary" onclick="randomSeedAndUpdate()">↻ Random</button>
+    </div>
+
+    <!-- FEATURED SEEDS -->
+    <div class="control-section">
+      <h3>Featured Seeds</h3>
+      <div class="seed-samples" id="seed-samples"></div>
+    </div>
+
+    <!-- PARAMETERS -->
+    <div class="control-section">
+      <h3>Parameters</h3>
+
+      <div class="control-group">
+        <label>Particles</label>
+        <div class="slider-container">
+          <input type="range" id="sl-particles" min="1000" max="14000" step="500" value="6500"
+            oninput="updateParam('numParticles', +this.value, 'val-particles', v=>Math.round(v).toLocaleString(), true)">
+          <span class="value-display" id="val-particles">6,500</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Flow Speed</label>
+        <div class="slider-container">
+          <input type="range" id="sl-speed" min="0.4" max="4.0" step="0.1" value="1.5"
+            oninput="updateParam('flowSpeed', +this.value, 'val-speed', v=>v.toFixed(1))">
+          <span class="value-display" id="val-speed">1.5</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Chaos</label>
+        <div class="slider-container">
+          <input type="range" id="sl-chaos" min="0" max="2.0" step="0.05" value="0.65"
+            oninput="updateParam('chaos', +this.value, 'val-chaos', v=>v.toFixed(2))">
+          <span class="value-display" id="val-chaos">0.65</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Trail Fade</label>
+        <div class="slider-container">
+          <input type="range" id="sl-fade" min="3" max="55" step="1" value="14"
+            oninput="updateParam('trailFade', +this.value, 'val-fade', v=>v)">
+          <span class="value-display" id="val-fade">14</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Glow</label>
+        <div class="slider-container">
+          <input type="range" id="sl-glow" min="1" max="5" step="1" value="2"
+            oninput="updateParam('glowLayers', +this.value, 'val-glow', v=>v)">
+          <span class="value-display" id="val-glow">2</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Cities</label>
+        <div class="slider-container">
+          <input type="range" id="sl-cities" min="3" max="150" step="1" value="18"
+            oninput="updateParam('cityCount', +this.value, 'val-cities', v=>v, true)">
+          <span class="value-display" id="val-cities">18</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Terrain Scale</label>
+        <div class="slider-container">
+          <input type="range" id="sl-terrain" min="1" max="8" step="0.5" value="3.5"
+            oninput="updateParam('terrainOctave', +this.value, 'val-terrain', v=>v.toFixed(1), true)">
+          <span class="value-display" id="val-terrain">3.5</span>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label>City Markers <span class="city-count" id="city-count">0</span></label>
+        <button class="toggle-pill" id="city-toggle" onclick="toggleCityMarkers()">Off</button>
+      </div>
+    </div>
+
+    <!-- PALETTE -->
+    <div class="control-section">
+      <h3>Palette</h3>
+      <div class="palette-grid" id="palette-grid"></div>
+      <div class="custom-pickers" id="custom-pickers">
+        <div class="picker-row">
+          <input type="color" class="color-picker" id="cp0" value="#e84393">
+          <input type="color" class="color-picker" id="cp1" value="#f7b731">
+          <input type="color" class="color-picker" id="cp2" value="#45aaf2">
+          <input type="color" class="color-picker" id="cp3" value="#26de81">
+          <input type="color" class="color-picker" id="cp4" value="#fd9644">
+        </div>
+      </div>
+    </div>
+
+    <!-- BACKGROUND -->
+    <div class="control-section">
+      <h3>Background</h3>
+      <div class="bg-grid" id="bg-grid"></div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="control-section">
+      <h3>Actions</h3>
+      <div class="button-row">
+        <button class="button" onclick="saveSnapshot()">↓ Save PNG</button>
+        <button class="button secondary" onclick="resetAll()">↺ Reset</button>
+      </div>
+      <button class="button" onclick="softReset()" style="margin-top:6px;">↺ Refresh Now</button>
+      <button class="button secondary" id="auto-refresh-toggle" onclick="toggleAutoRefresh()" style="margin-top:6px;">
+        <span id="auto-refresh-label">Auto-refresh on</span>
+      </button>
+      <button class="button tertiary" id="gif-btn" onclick="toggleGifRecording()" style="margin-top:6px;">
+        ● Record GIF
+      </button>
+      <div class="gif-progress" id="gif-progress">
+        <div class="gif-progress-track">
+          <div class="gif-progress-bar" id="gif-bar"></div>
+        </div>
+        <div class="gif-progress-label" id="gif-label">Starting…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CANVAS ── -->
+  <div class="canvas-area">
+    <div id="canvas-container"></div>
+    <div id="minimap-panel">
+      <div id="minimap-label">World Map · Terrain ▾</div>
+      <canvas id="minimap"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// PALETTES  (carried over from the original — they're beautiful)
+// ═══════════════════════════════════════════════════════════════
+const PALETTES = {
+  fidenza: {
+    label: 'Fidenza',
+    swatches: ['#DB4F54','#E67D32','#FCD265','#B8D9CE','#29A691','#315F8C'],
+    colors: [[219,79,84],[230,125,50],[252,210,101],[247,177,161],[184,217,206],[41,166,145],[18,26,51],[49,95,140],[124,169,191]],
+  },
+  ocean: {
+    label: 'Ocean',
+    swatches: ['#001840','#0060b0','#00a8c0','#00c8b4','#b4a050','#fff'],
+    colors: [[0,18,64],[0,48,120],[0,96,180],[0,160,200],[0,200,190],[180,160,80],[255,255,255]],
+  },
+  world: {
+    label: 'World Map',
+    swatches: ['#0a1a3f','#0d4a8c','#1f8fb0','#3aa66a','#c9b45a','#ffffff'],
+    colors: [[10,26,63],[13,74,140],[31,143,176],[58,166,106],[120,150,70],[201,180,90],[255,255,255]],
+  },
+  miami: {
+    label: 'Miami',
+    swatches: ['#E0E0E0','#F2BDC6','#4E9FD9','#89CDF0','#F0B96C','#7670BA'],
+    colors: [[224,224,224],[242,189,198],[78,159,217],[137,205,240],[240,185,108],[242,208,85],[118,112,186]],
+  },
+  seoul: {
+    label: 'Seoul',
+    swatches: ['#8093A6','#516D94','#343E4D','#D47985','#C7BFB3','#102440'],
+    colors: [[128,147,166],[81,109,148],[52,62,77],[212,121,133],[199,191,179],[16,36,64]],
+  },
+  berlin: {
+    label: 'Berlin',
+    swatches: ['#384F66','#E68627','#A62714','#751A1A','#1D2E45','#40232A'],
+    colors: [[56,79,102],[36,62,89],[230,134,39],[166,39,20],[117,26,26],[29,46,69],[64,35,42]],
+  },
+  edinburgh: {
+    label: 'Edinburgh',
+    swatches: ['#F5F2EB','#DE351B','#385766','#F0851A','#F7B819','#1F403A'],
+    colors: [[245,242,235],[222,53,27],[56,87,102],[240,133,26],[247,184,25],[31,64,58]],
+  },
+  custom: {
+    label: 'Custom',
+    swatches: ['#e84393','#f7b731','#45aaf2','#26de81','#fd9644'],
+    colors: [[232,67,147],[247,183,49],[69,170,242],[38,222,129],[253,150,68]],
+  },
+  seattle: {
+    label: 'Seattle',
+    swatches: ['#62879E','#EBC26A','#BABD9D','#33402D','#1F2933','#D9CFBA'],
+    colors: [[98,135,158],[235,194,106],[186,189,157],[51,64,45],[31,41,51],[217,207,186]],
+  },
+  austin: {
+    label: 'Austin',
+    swatches: ['#1B73B3','#DEA2A9','#459299','#F0C030','#E05B22','#EBB4A0'],
+    colors: [[27,115,179],[46,63,115],[222,162,169],[69,146,153],[240,192,48],[224,91,34]],
+  },
+};
+
+
+// ═══════════════════════════════════════════════════════════════
+// PARAMETERS
+// ═══════════════════════════════════════════════════════════════
+const BG_COLORS = [
+  { label: 'Black',  rgb: [4,  6,  10], hex: '#04060a' },
+  { label: 'Navy',   rgb: [4,  8,  24], hex: '#04081a' },
+  { label: 'Indigo', rgb: [8,  4,  24], hex: '#080419' },
+  { label: 'Forest', rgb: [4,  14,  8], hex: '#040e08' },
+  { label: 'Maroon', rgb: [20,  4,  8], hex: '#140408' },
+  { label: 'Teal',   rgb: [4,  16, 20], hex: '#041014' },
+];
+
+let params = {
+  seed:          12345,
+  numParticles:  6500,
+  flowSpeed:     1.5,
+  chaos:         0.65,
+  trailFade:     14,
+  glowLayers:    2,
+  cityCount:     18,
+  terrainOctave: 3.5,
+  paletteKey:    'fidenza',
+  bgColor:       [4, 6, 10],
+  showCityMarkers: false,
+};
+const DEFAULT_PARAMS = { ...params };
+let PALETTE = PALETTES.fidenza.colors;
+
+// ═══════════════════════════════════════════════════════════════
+// WORLD DIMENSIONS
+// ═══════════════════════════════════════════════════════════════
+let CW = 1000, CH = 500;         // canvas pixels (set dynamically in setup)
+const FF_W = 200, FF_H = 100;    // flow field resolution
+
+function computeCanvasSize() {
+  // Sidebar: 272px wide + 20px left pad + 20px gap = 312px
+  // Container: 20px right pad, so subtract 332 total + a little breathing room
+  const sidebarOffset = 272 + 20 + 20 + 20; // sidebar + left-pad + gap + right-pad
+  CW = Math.max(500, window.innerWidth - sidebarOffset);
+  CH = Math.max(300, window.innerHeight - 40); // 20px top + 20px bottom padding
+}
+const SIGMA2 = 380;              // Gaussian falloff for city influence
+const LAND_THRESH = 0.50;        // noise threshold for land vs ocean
+
+// ═══════════════════════════════════════════════════════════════
+// WORLD STATE
+// ═══════════════════════════════════════════════════════════════
+let flowField  = null;   // [FF_H][FF_W] = {angle, elev, isCoast}
+let cities     = [];     // {gx, gy, cx, cy, mass}
+let spawnTable = [];     // weighted canvas positions for particle spawning
+let spawnIdx   = 0;
+let particles  = [];
+let needRegen  = false;
+
+// Animation
+let breatheT    = 0;
+let noiseTimeZ  = 0;
+
+// ── Auto-refresh ─────────────────────────────────────────────
+let autoRefreshEnabled = true;
+let autoRefreshTimer   = null;
+const AUTO_REFRESH_MS  = 30000;  // 30-second hard timer
+let stagnantFrames     = 0;
+const STAGNANT_THRESH  = 90;     // ~3 s of low activity at 30fps
+const STAGNANT_SPEED   = 0.6;    // avg px/frame below which = stagnant
+
+// ═══════════════════════════════════════════════════════════════
+// WORLD GENERATION — called once per seed change
+// ═══════════════════════════════════════════════════════════════
+function generateWorld() {
+  randomSeed(params.seed);
+  noiseSeed(params.seed);
+
+  const terrain = buildTerrain();
+  cities        = placeCities();
+  flowField     = buildFlowField(terrain);
+  spawnTable    = buildSpawnTable(flowField);
+  spawnIdx      = 0;
+
+  particles = [];
+  for (let i = 0; i < params.numParticles; i++) {
+    particles.push(new Particle(true));
+  }
+
+  // Wipe canvas
+  if (typeof drawingContext !== 'undefined') {
+    drawingContext.fillStyle = `rgb(${params.bgColor.join(',')})`;
+    drawingContext.fillRect(0, 0, CW, CH);
+  }
+
+  breatheT       = 0;
+  noiseTimeZ     = 0;
+  stagnantFrames = 0;
+  _scheduleAutoRefresh();
+  _updateCityCount();
+}
+
+// ── Soft reset: wipe + re-scatter particles, keep same world ────
+function softReset() {
+  if (typeof drawingContext === 'undefined') return;
+  drawingContext.fillStyle = `rgb(${params.bgColor.join(',')})`;
+  drawingContext.fillRect(0, 0, CW, CH);
+  spawnIdx   = 0;
+  particles  = [];
+  for (let i = 0; i < params.numParticles; i++) {
+    particles.push(new Particle(true));
+  }
+  breatheT       = 0;
+  stagnantFrames = 0;
+  _scheduleAutoRefresh();
+  _updateRefreshLabel();
+}
+
+function _scheduleAutoRefresh() {
+  clearTimeout(autoRefreshTimer);
+  if (!autoRefreshEnabled) return;
+  autoRefreshTimer = setTimeout(() => softReset(), AUTO_REFRESH_MS);
+}
+
+function _updateRefreshLabel() {
+  const el = document.getElementById('auto-refresh-label');
+  if (el) el.textContent = autoRefreshEnabled ? 'Auto-refresh on' : 'Auto-refresh off';
+}
+
+// ── World cities: [name, lat, lon] sorted by population ──────────
+const WORLD_CITIES = [
+  ['Tokyo',35.68,139.69],['Delhi',28.61,77.21],['Shanghai',31.23,121.47],
+  ['São Paulo',-23.55,-46.63],['Mexico City',19.43,-99.13],['Cairo',30.04,31.24],
+  ['Mumbai',19.08,72.88],['Beijing',39.91,116.39],['Dhaka',23.72,90.41],
+  ['Osaka',34.69,135.50],['New York',40.71,-74.01],['Karachi',24.86,67.01],
+  ['Buenos Aires',-34.60,-58.38],['Chongqing',29.56,106.55],['Istanbul',41.01,28.95],
+  ['Kolkata',22.57,88.36],['Manila',14.60,120.98],['Lagos',6.45,3.40],
+  ['Rio de Janeiro',-22.91,-43.17],['Tianjin',39.13,117.20],
+  ['Kinshasa',-4.32,15.32],['Guangzhou',23.13,113.26],
+  ['Los Angeles',34.05,-118.24],['Moscow',55.75,37.62],['Shenzhen',22.55,114.06],
+  ['Lahore',31.55,74.34],['Bangalore',12.97,77.60],['Paris',48.85,2.35],
+  ['Bogotá',4.71,-74.07],['Jakarta',-6.21,106.85],['Chennai',13.08,80.27],
+  ['Lima',-12.05,-77.04],['Bangkok',13.75,100.52],['Seoul',37.57,127.00],
+  ['Nagoya',35.18,136.91],['London',51.51,-0.13],['Tehran',35.69,51.42],
+  ['Chicago',41.85,-87.65],['Chengdu',30.66,104.07],['Wuhan',30.60,114.31],
+  ['Hyderabad',17.38,78.49],['Ho Chi Minh City',10.82,106.63],
+  ['Ahmedabad',23.03,72.58],['Kuala Lumpur',3.14,101.69],
+  ['Riyadh',24.69,46.72],['Singapore',1.35,103.82],['Santiago',-33.46,-70.65],
+  ['Hong Kong',22.32,114.17],['Baghdad',33.34,44.40],['Luanda',-8.84,13.23],
+  ['Madrid',40.42,-3.70],['Pune',18.52,73.86],['Nairobi',-1.29,36.82],
+  ['Houston',29.76,-95.37],['Dallas',32.78,-96.80],['Surat',21.20,72.84],
+  ['Johannesburg',-26.21,28.04],['Toronto',43.70,-79.42],
+  ['Dar es Salaam',-6.78,39.27],['Miami',25.77,-80.19],['Barcelona',41.39,2.15],
+  ['Taipei',25.05,121.53],['Ankara',39.93,32.86],['Melbourne',-37.81,144.96],
+  ['Sydney',-33.87,151.21],['Casablanca',33.59,-7.62],['Addis Ababa',9.03,38.74],
+  ['Cape Town',-33.92,18.42],['Accra',5.56,-0.20],['Kampala',0.32,32.58],
+  ['Khartoum',15.55,32.53],['Alexandria',31.20,29.92],['Yangon',16.87,96.15],
+  ['Vancouver',49.25,-123.12],['Seattle',47.61,-122.33],['Denver',39.74,-104.98],
+  ['Atlanta',33.75,-84.39],['Phoenix',33.45,-112.07],['Philadelphia',39.95,-75.17],
+  ['Boston',42.36,-71.06],['Montreal',45.51,-73.55],['Amsterdam',52.37,4.90],
+  ['Vienna',48.21,16.37],['Warsaw',52.23,21.01],['Prague',50.09,14.42],
+  ['Budapest',47.50,19.05],['Stockholm',59.33,18.07],['Oslo',59.91,10.75],
+  ['Copenhagen',55.68,12.57],['Helsinki',60.17,24.93],['Zurich',47.38,8.54],
+  ['Lisbon',38.72,-9.14],['Athens',37.98,23.73],['Dublin',53.33,-6.25],
+  ['Hamburg',53.55,10.00],['Munich',48.14,11.58],['Frankfurt',50.11,8.68],
+  ['Milan',45.46,9.19],['Rome',41.90,12.50],['Brussels',50.85,4.35],
+  ['Rotterdam',51.92,4.48],['Geneva',46.20,6.15],['Beirut',33.89,35.50],
+  ['Amman',31.95,35.93],['Dubai',25.20,55.27],['Doha',25.29,51.53],
+  ['Abu Dhabi',24.47,54.37],['Muscat',23.61,58.59],['Kuwait City',29.37,47.98],
+  ['Colombo',6.93,79.85],['Kathmandu',27.72,85.32],['Phnom Penh',11.57,104.92],
+  ['Ulaanbaatar',47.90,106.89],['Tashkent',41.30,69.27],['Almaty',43.25,76.95],
+  ['Baku',40.41,49.87],['Tbilisi',41.69,44.83],['Yerevan',40.18,44.51],
+  ['Kyiv',50.45,30.52],['Minsk',53.90,27.57],['Riga',56.95,24.11],
+  ['Vilnius',54.69,25.28],['Tallinn',59.44,24.75],['Reykjavik',64.13,-21.82],
+  ['Belgrade',44.80,20.46],['Sofia',42.70,23.32],['Bucharest',44.44,26.10],
+  ['Zagreb',45.81,15.98],['Sarajevo',43.85,18.36],['Montevideo',-34.90,-56.19],
+  ['Asunción',-25.29,-57.65],['La Paz',-16.50,-68.15],['Quito',-0.23,-78.52],
+  ['Caracas',10.48,-66.88],['Havana',23.13,-82.38],['Kingston',18.00,-76.79],
+  ['Panama City',8.99,-79.52],['San José',9.93,-84.08],['Dakar',14.72,-17.47],
+  ['Abidjan',5.35,-4.00],['Bamako',12.65,-8.00],['Conakry',9.54,-13.68],
+  ['Abuja',9.06,7.50],['Kano',12.00,8.52],['Douala',4.05,9.72],
+  ['Yaoundé',3.87,11.52],['Brazzaville',-4.27,15.28],['Libreville',0.39,9.45],
+  ['Lusaka',-15.42,28.28],['Harare',-17.83,31.05],['Maputo',-25.97,32.58],
+  ['Antananarivo',-18.91,47.54],['Auckland',-36.87,174.77],['Kabul',34.52,69.18],
+  ['Islamabad',33.72,73.06],['Freetown',8.49,-13.23],['Monrovia',6.30,-10.80],
+  ['Lomé',6.13,1.22],['Cotonou',6.37,2.42],['Ouagadougou',12.37,-1.53],
+  ['Niamey',13.51,2.12],["N'Djamena",12.11,15.04],['Kigali',-1.94,30.06],
+  ['Mogadishu',2.05,45.34],['Asmara',15.34,38.93],['Lilongwe',-13.97,33.79],
+  ['Windhoek',-22.56,17.08],['Gaborone',-24.65,25.91],
+];
+function _updateCityCount() {
+  const el = document.getElementById('city-count');
+  if (el) el.textContent = cities.length;
+}
+
+// ── Terrain: multi-octave Perlin noise ──────────────────────────
+function buildTerrain() {
+  const out = new Float32Array(FF_H * FF_W);
+  const oct = params.terrainOctave;
+  for (let gy = 0; gy < FF_H; gy++) {
+    for (let gx = 0; gx < FF_W; gx++) {
+      const nx = gx / FF_W, ny = gy / FF_H;
+      // Four octaves give continent-like shapes
+      let e  = 1.00 * noise(nx * oct,       ny * oct);
+      e     += 0.50 * noise(nx * oct * 2,   ny * oct * 2);
+      e     += 0.25 * noise(nx * oct * 4,   ny * oct * 4);
+      e     += 0.10 * noise(nx * oct * 8,   ny * oct * 8);
+      e /= (1.0 + 0.5 + 0.25 + 0.1);
+      // Slight equatorial land bias, polar ocean bias
+      const lat = 1 - 2 * Math.abs(ny - 0.5);
+      e = e * 0.82 + lat * 0.18;
+      out[gy * FF_W + gx] = Math.max(0, Math.min(1, e));
+    }
+  }
+  return out;
+}
+
+// ── City placement: real lat/lon → equirectangular projection ────
+function placeCities() {
+  const n = Math.min(params.cityCount, WORLD_CITIES.length);
+  return WORLD_CITIES.slice(0, n).map(([name, lat, lon], i) => {
+    const cx = (lon + 180) / 360 * CW;
+    const cy = (90 - lat) / 180 * CH;
+    const gx = Math.max(0, Math.min(FF_W - 1, (cx / CW * FF_W) | 0));
+    const gy = Math.max(0, Math.min(FF_H - 1, (cy / CH * FF_H) | 0));
+    const mass = 0.3 + 0.7 * Math.exp(-i * 0.022);
+    return { gx, gy, cx, cy, mass, name };
+  });
+}
+
+// ── Flow field: pure curl noise (100% seed-dependent) ────────────
+// City markers are visual overlays only — they don't affect the flow.
+// Every seed produces a unique swirl pattern via noiseSeed(params.seed).
+function buildFlowField(terrain) {
+  const ff  = [];
+  const ns  = 0.028, eps = 1;
+  for (let gy = 0; gy < FF_H; gy++) {
+    const row = [];
+    for (let gx = 0; gx < FF_W; gx++) {
+      const elev   = terrain[gy * FF_W + gx];
+      const isLand = elev >= LAND_THRESH;
+
+      // Coast detection
+      let isCoast = false;
+      outer: for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const ny2 = Math.max(0, Math.min(FF_H - 1, gy + dy));
+          const nx2 = Math.max(0, Math.min(FF_W - 1, gx + dx));
+          if ((terrain[ny2 * FF_W + nx2] >= LAND_THRESH) !== isLand) {
+            isCoast = true; break outer;
+          }
+        }
+      }
+
+      // Pure curl noise — fully determined by noiseSeed(params.seed)
+      const nC   = (x, y) => noise(x * ns + 50, y * ns + 50);
+      const dndx = (nC(gx + eps, gy) - nC(gx - eps, gy)) / (2 * eps);
+      const dndy = (nC(gx, gy + eps) - nC(gx, gy - eps)) / (2 * eps);
+      const angle = Math.atan2(-dndx, dndy);
+
+      row.push({ angle, elev, isCoast });
+    }
+    ff.push(row);
+  }
+  return ff;
+}
+
+// ── Spawn table: terrain land only (fully seed-dependent) ────────
+function buildSpawnTable(ff) {
+  const table = [];
+  for (let gy = 0; gy < FF_H; gy++) {
+    for (let gx = 0; gx < FF_W; gx++) {
+      const e = ff[gy][gx].elev;
+      if (e <= LAND_THRESH) continue;
+      const weight = Math.ceil((e - LAND_THRESH) * 14);
+      if (weight < 1) continue;
+      for (let w = 0; w < weight; w++) {
+        table.push({
+          cx: (gx + Math.random()) / FF_W * CW,
+          cy: (gy + Math.random()) / FF_H * CH,
+        });
+      }
+    }
+  }
+  // Fisher-Yates shuffle
+  for (let i = table.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [table[i], table[j]] = [table[j], table[i]];
+  }
+  return table;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PARTICLE
+// ═══════════════════════════════════════════════════════════════
+class Particle {
+  constructor(stagger) {
+    this.nOff = Math.random() * 3000; // per-particle noise offset
+    this.reset(stagger !== false);
+  }
+
+  reset(stagger) {
+    if (spawnTable.length > 0) {
+      const slot = spawnTable[spawnIdx % spawnTable.length];
+      spawnIdx++;
+      this.x  = slot.cx + (Math.random() - 0.5) * 12;
+      this.y  = slot.cy + (Math.random() - 0.5) * 12;
+    } else {
+      this.x = Math.random() * CW;
+      this.y = Math.random() * CH;
+    }
+    this.maxLife = 120 + Math.random() * 220;
+    this.life    = stagger ? Math.random() * this.maxLife : 0;
+    this.px = this.x; this.py = this.y;
+    this.elev = 0; this.isCoast = false;
+  }
+
+  _cell() {
+    if (!flowField) return { angle: Math.PI / 2, elev: 0, isCoast: false };
+    const gx = Math.max(0, Math.min(FF_W - 1, (this.x / CW * FF_W) | 0));
+    const gy = Math.max(0, Math.min(FF_H - 1, (this.y / CH * FF_H) | 0));
+    return flowField[gy][gx];
+  }
+
+  update(breathe) {
+    this.px = this.x; this.py = this.y;
+    const cell = this._cell();
+    this.elev    = cell.elev;
+    this.isCoast = cell.isCoast;
+
+    // Flow field angle + time-varying Perlin turbulence
+    const turbulence = (noise(this.x * 0.0035 + this.nOff, this.y * 0.0035, noiseTimeZ) - 0.5)
+                       * Math.PI * params.chaos * 2;
+    const angle = cell.angle + turbulence;
+
+    const densBoost = 0.5 + this.elev * 1.0;
+    const spd = params.flowSpeed
+              * (0.4 + Math.random() * 0.6)
+              * (0.5 + 0.5 * breathe)
+              * densBoost;
+
+    this.x += Math.cos(angle) * spd;
+    this.y += Math.sin(angle) * spd;
+    this.life++;
+
+    if (this.life > this.maxLife || this.x < 0 || this.x > CW || this.y < 0 || this.y > CH) {
+      this.reset(false);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COLOR
+// ═══════════════════════════════════════════════════════════════
+function particleColor(pt) {
+  // Perlin noise elevation is roughly 0.25–0.80 on land.
+  // Remap that range to [0, 1] so the full palette is always used.
+  const t  = Math.max(0, Math.min(1, (pt.elev - 0.25) * 1.6));
+  const ci = (t * (PALETTE.length - 1)) | 0;
+  return PALETTE[Math.max(0, Math.min(PALETTE.length - 1, ci))];
+}
+
+// ═══════════════════════════════════════════════════════════════
+// P5 SKETCH — global mode
+// ═══════════════════════════════════════════════════════════════
+function setup() {
+  computeCanvasSize();
+  const cnv = createCanvas(CW, CH);
+  cnv.parent('canvas-container');
+  frameRate(30);
+  const [bR, bG, bB] = params.bgColor;
+  background(bR, bG, bB);
+  generateWorld();
+  buildPaletteGrid();
+  buildSeedSamples();
+  buildBgGrid();
+  setupCustomPickers();
+}
+
+function windowResized() {
+  computeCanvasSize();
+  resizeCanvas(CW, CH);
+  needRegen = true;
+}
+
+function draw() {
+  if (needRegen) {
+    generateWorld();
+    needRegen = false;
+    return;
+  }
+
+  breatheT++;
+  noiseTimeZ += 0.0028;
+
+  const ctx     = drawingContext;
+  const breathe = 0.5 + 0.5 * Math.sin((breatheT / 270) * Math.PI * 2);
+
+  // Trail fade
+  const [bgR, bgG, bgB] = params.bgColor;
+  ctx.fillStyle = `rgba(${bgR},${bgG},${bgB},${params.trailFade / 255})`;
+  ctx.fillRect(0, 0, CW, CH);
+
+  // Update
+  for (const pt of particles) pt.update(breathe);
+
+  // Stagnation detection — measure average particle displacement this frame
+  if (autoRefreshEnabled && particles.length > 0) {
+    let totalMove = 0;
+    for (const pt of particles) {
+      const dx = pt.x - pt.px, dy = pt.y - pt.py;
+      totalMove += Math.sqrt(dx * dx + dy * dy);
+    }
+    const avgMove = totalMove / particles.length;
+    if (avgMove < STAGNANT_SPEED) {
+      stagnantFrames++;
+      if (stagnantFrames >= STAGNANT_THRESH) softReset();
+    } else {
+      stagnantFrames = 0;
+    }
+  }
+
+  // Batch-render by (colour × alpha bucket)
+  const buckets = new Map();
+  for (const pt of particles) {
+    const lr        = pt.life / pt.maxLife;
+    const lifeCurve = Math.sin(lr * Math.PI);
+    const dAlpha    = 0.15 + Math.pow(pt.elev, 0.6) * 0.85;
+    const alpha     = lifeCurve * dAlpha * (0.45 + 0.55 * breathe);
+    if (alpha < 0.009) continue;
+
+    const c   = particleColor(pt);
+    const aQ  = Math.round(alpha * 8) / 8;
+    const key = `${c[0]},${c[1]},${c[2]}_${aQ}`;
+    if (!buckets.has(key)) buckets.set(key, { r:c[0], g:c[1], b:c[2], alpha:aQ, pts:[], coast:pt.isCoast });
+    buckets.get(key).pts.push(pt);
+  }
+
+  for (const [, bkt] of buckets) {
+    const { r, g, b, alpha, pts, coast } = bkt;
+    for (let gl = params.glowLayers; gl >= 1; gl--) {
+      const aScl = ((params.glowLayers - gl + 1) / params.glowLayers) * 0.82 * (coast ? 1.35 : 1.0);
+      ctx.strokeStyle = `rgba(${r},${g},${b},${Math.min(1, alpha * aScl).toFixed(3)})`;
+      ctx.beginPath();
+      for (const pt of pts) {
+        ctx.lineWidth = (coast ? 1.9 : 1.0) * gl * (0.5 + pt.elev * 1.2);
+        ctx.moveTo(pt.px, pt.py);
+        ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  // Vignette
+  const vig = ctx.createRadialGradient(
+    CW / 2, CH / 2, Math.max(CW, CH) * 0.35,
+    CW / 2, CH / 2, Math.max(CW, CH) * 1.05
+  );
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, `rgba(0,0,0,${0.30 + 0.04 * breathe})`);
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, CW, CH);
+
+  // City markers + names
+  if (params.showCityMarkers && cities.length) {
+    ctx.save();
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'top';
+    for (const c of cities) {
+      // Glow halo
+      const r   = 10 * c.mass;
+      const grd = ctx.createRadialGradient(c.cx, c.cy, 0, c.cx, c.cy, r);
+      grd.addColorStop(0, `rgba(255,220,140,${0.75 * c.mass})`);
+      grd.addColorStop(1, 'rgba(255,200,100,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(c.cx, c.cy, r, 0, Math.PI * 2); ctx.fill();
+      // Core dot
+      ctx.beginPath(); ctx.arc(c.cx, c.cy, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,245,210,${0.6 + 0.4 * c.mass})`;
+      ctx.fill();
+      // Name label
+      const fs = Math.round(8 + c.mass * 5);   // 8–13 px, scaled by city mass
+      ctx.font = `600 ${fs}px Poppins, sans-serif`;
+      const ly = c.cy + r + 3;
+      // Shadow pass for readability
+      ctx.fillStyle = `rgba(4,6,10,0.75)`;
+      ctx.fillText(c.name, c.cx + 1, ly + 1);
+      // Name pass
+      ctx.fillStyle = `rgba(255,235,180,${0.55 + 0.45 * c.mass})`;
+      ctx.fillText(c.name, c.cx, ly);
+    }
+    ctx.restore();
+  }
+
+  // Capture frame for GIF recording
+  if (gifRecording) _gifCaptureFrame();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════
+function buildPaletteGrid() {
+  const el = document.getElementById('palette-grid');
+  el.innerHTML = '';
+  Object.entries(PALETTES).forEach(([key, pal]) => {
+    const btn = document.createElement('button');
+    btn.className   = 'palette-btn' + (key === params.paletteKey ? ' active' : '');
+    btn.dataset.key = key;
+    const sw = pal.swatches.slice(0, 5)
+      .map(c => `<div class="swatch-dot" style="background:${c}"></div>`).join('');
+    btn.innerHTML = `<div class="palette-swatch">${sw}</div>${pal.label}`;
+    btn.addEventListener('click', () => {
+      params.paletteKey = key;
+      PALETTE = pal.colors;
+      document.querySelectorAll('.palette-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.key === key));
+      document.getElementById('custom-pickers').style.display =
+        key === 'custom' ? 'block' : 'none';
+    });
+    el.appendChild(btn);
+  });
+}
+
+function updateParam(key, value, displayId, fmt, regen) {
+  params[key] = value;
+  document.getElementById(displayId).textContent = fmt(value);
+  if (regen) needRegen = true;
+}
+
+// Seed controls
+function updateSeedDisplay() {
+  document.getElementById('seed-input').value = params.seed;
+}
+function _syncSeedCards() {
+  document.querySelectorAll('.seed-sample-btn').forEach(b =>
+    b.classList.toggle('active', +b.dataset.seed === params.seed));
+}
+function updateSeed() {
+  const v = parseInt(document.getElementById('seed-input').value);
+  if (v > 0) { params.seed = v; _syncSeedCards(); needRegen = true; }
+  else updateSeedDisplay();
+}
+function previousSeed() { params.seed = Math.max(1, params.seed - 1); updateSeedDisplay(); _syncSeedCards(); needRegen = true; }
+function nextSeed()     { params.seed += 1;                           updateSeedDisplay(); _syncSeedCards(); needRegen = true; }
+function randomSeedAndUpdate() {
+  params.seed = Math.floor(Math.random() * 999999) + 1;
+  updateSeedDisplay(); _syncSeedCards();
+  needRegen = true;
+}
+
+// Reset
+function resetAll() {
+  const prev = params.seed; // keep current seed on visual reset
+  params = { ...DEFAULT_PARAMS, seed: prev };
+  PALETTE = PALETTES[params.paletteKey].colors;
+
+  const sliders = [
+    ['sl-particles', 'val-particles', params.numParticles,  v=>Math.round(v).toLocaleString()],
+    ['sl-speed',     'val-speed',     params.flowSpeed,     v=>v.toFixed(1)],
+    ['sl-chaos',     'val-chaos',     params.chaos,         v=>v.toFixed(2)],
+    ['sl-fade',      'val-fade',      params.trailFade,     v=>v],
+    ['sl-glow',      'val-glow',      params.glowLayers,    v=>v],
+    ['sl-cities',    'val-cities',    params.cityCount,     v=>v],
+    ['sl-terrain',   'val-terrain',   params.terrainOctave, v=>v.toFixed(1)],
+  ];
+  sliders.forEach(([id, vid, val, fmt]) => {
+    document.getElementById(id).value = val;
+    document.getElementById(vid).textContent = fmt(val);
+  });
+  document.querySelectorAll('.palette-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.key === params.paletteKey));
+  updateSeedDisplay();
+  needRegen = true;
+}
+
+// Save PNG
+function saveSnapshot() {
+  const cnv = document.querySelector('#canvas-container canvas');
+  if (!cnv) return;
+  const a = document.createElement('a');
+  a.download = `elsewhere_${params.seed}.png`;
+  a.href = cnv.toDataURL('image/png');
+  a.click();
+}
+
+// ── Featured seeds ────────────────────────────────────────────
+const SAMPLE_SEEDS = [
+  { seed: 42,     label: 'Classic'    },
+  { seed: 404,    label: 'Lost'       },
+  { seed: 777,    label: 'Trident'    },
+  { seed: 1729,   label: 'Taxicab'    },
+  { seed: 2026,   label: 'Present'    },
+  { seed: 3141,   label: 'Islands'    },
+  { seed: 6174,   label: 'Kaprekar'   },
+  { seed: 8128,   label: 'Perfect'    },
+  { seed: 9999,   label: 'Polar'      },
+  { seed: 11235,  label: 'Fibonacci'  },
+  { seed: 13579,  label: 'Corridors'  },
+  { seed: 19841,  label: 'Orwell'     },
+  { seed: 31337,  label: 'Leet'       },
+  { seed: 54321,  label: 'Cinematic'  },
+  { seed: 65536,  label: 'Binary'     },
+  { seed: 88888,  label: 'Mirror'     },
+  { seed: 99991,  label: 'Prime'      },
+  { seed: 161803, label: 'Golden'     },
+  { seed: 246810, label: 'Diffuse'    },
+  { seed: 271828, label: 'Coastal'    },
+];
+
+function buildSeedSamples() {
+  const el = document.getElementById('seed-samples');
+  if (!el) return;
+  el.innerHTML = '';
+  SAMPLE_SEEDS.forEach(({ seed, label }) => {
+    const btn = document.createElement('button');
+    btn.className   = 'seed-sample-btn' + (seed === params.seed ? ' active' : '');
+    btn.dataset.seed = seed;
+    btn.innerHTML   = `<span class="seed-num">${seed}</span><span class="seed-lbl">${label}</span>`;
+    btn.addEventListener('click', () => {
+      params.seed = seed;
+      updateSeedDisplay();
+      needRegen = true;
+      document.querySelectorAll('.seed-sample-btn').forEach(b =>
+        b.classList.toggle('active', +b.dataset.seed === seed));
+    });
+    el.appendChild(btn);
+  });
+}
+
+// ── Background color grid ─────────────────────────────────────
+function buildBgGrid() {
+  const el = document.getElementById('bg-grid');
+  if (!el) return;
+  el.innerHTML = '';
+  BG_COLORS.forEach((bg, i) => {
+    const btn = document.createElement('button');
+    btn.className      = 'bg-btn' + (i === 0 ? ' active' : '');
+    btn.dataset.idx    = i;
+    btn.style.background = bg.hex;
+    btn.textContent    = bg.label;
+    btn.addEventListener('click', () => {
+      params.bgColor = [...bg.rgb];
+      document.querySelectorAll('.bg-btn').forEach(b =>
+        b.classList.toggle('active', +b.dataset.idx === i));
+      softReset();
+    });
+    el.appendChild(btn);
+  });
+}
+
+// ── Custom palette pickers ────────────────────────────────────
+function setupCustomPickers() {
+  ['cp0','cp1','cp2','cp3','cp4'].forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', e => {
+      const h = e.target.value;
+      const r = parseInt(h.slice(1,3),16), g = parseInt(h.slice(3,5),16), b = parseInt(h.slice(5,7),16);
+      PALETTES.custom.colors[i]  = [r, g, b];
+      PALETTES.custom.swatches[i] = h;
+      if (params.paletteKey === 'custom') {
+        PALETTE = [...PALETTES.custom.colors];
+        buildPaletteGrid();
+        document.getElementById('custom-pickers').style.display = 'block';
+      }
+    });
+  });
+}
+
+// ── City markers ──────────────────────────────────────────────
+function toggleCityMarkers() {
+  params.showCityMarkers = !params.showCityMarkers;
+  const btn = document.getElementById('city-toggle');
+  btn.textContent = params.showCityMarkers ? 'On' : 'Off';
+  btn.classList.toggle('on', params.showCityMarkers);
+}
+
+// ── Dark mode ─────────────────────────────────────────────────
+let darkMode = false;
+function toggleDarkMode() {
+  darkMode = !darkMode;
+  document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : '');
+  document.getElementById('dark-toggle').textContent = darkMode ? '☾' : '☀';
+}
+
+function toggleAutoRefresh() {
+  autoRefreshEnabled = !autoRefreshEnabled;
+  const btn = document.getElementById('auto-refresh-toggle');
+  if (autoRefreshEnabled) {
+    btn.classList.remove('tertiary');
+    btn.classList.add('secondary');
+    _scheduleAutoRefresh();
+  } else {
+    btn.classList.remove('secondary');
+    btn.classList.add('tertiary');
+    clearTimeout(autoRefreshTimer);
+  }
+  _updateRefreshLabel();
+}
+
+window.addEventListener('load', () => updateSeedDisplay());
+
+// ═══════════════════════════════════════════════════════════════
+// GIF RECORDER
+// ═══════════════════════════════════════════════════════════════
+let gifRecording  = false;
+let gifObj        = null;
+let gifFramesCaptured = 0;
+const GIF_FRAMES  = 90;   // 3 seconds at 30fps
+const GIF_DELAY   = 33;   // ms per frame (~30fps)
+
+function toggleGifRecording() {
+  if (gifRecording) {
+    // User cancelled mid-recording
+    gifRecording = false;
+    gifObj       = null;
+    _gifResetUI();
+    return;
+  }
+
+  const cnv = document.querySelector('#canvas-container canvas');
+  if (!cnv) return;
+
+  const btn = document.getElementById('gif-btn');
+  btn.textContent = '■ Stop Recording';
+  btn.classList.add('recording');
+  document.getElementById('gif-progress').style.display = 'block';
+  document.getElementById('gif-bar').style.width        = '0%';
+  document.getElementById('gif-label').textContent      = 'Capturing frames…';
+
+  // Scale down for reasonable file size: capture at half resolution
+  const scale  = window.devicePixelRatio || 1;
+  const gifW   = Math.round(cnv.width  / scale / 2);
+  const gifH   = Math.round(cnv.height / scale / 2);
+
+  gifObj = new GIF({
+    workers:      2,
+    quality:      10,
+    workerScript: 'https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js',
+    width:        gifW,
+    height:       gifH,
+  });
+
+  // Temp canvas for downscaling each frame
+  gifObj._tempCanvas        = document.createElement('canvas');
+  gifObj._tempCanvas.width  = gifW;
+  gifObj._tempCanvas.height = gifH;
+  gifObj._tempCtx           = gifObj._tempCanvas.getContext('2d');
+
+  gifObj.on('progress', p => {
+    document.getElementById('gif-bar').style.width   = Math.round(p * 100) + '%';
+    document.getElementById('gif-label').textContent = `Encoding… ${Math.round(p * 100)}%`;
+  });
+
+  gifObj.on('finished', blob => {
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement('a');
+    a.download = `elsewhere_${params.seed}.gif`;
+    a.href     = url;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    _gifResetUI();
+    gifObj = null;
+  });
+
+  gifFramesCaptured = 0;
+  gifRecording      = true;
+}
+
+function _gifCaptureFrame() {
+  if (!gifObj || !gifRecording) return;
+  const cnv = document.querySelector('#canvas-container canvas');
+  if (!cnv) return;
+
+  const ctx = gifObj._tempCtx;
+  ctx.drawImage(cnv, 0, 0, gifObj._tempCanvas.width, gifObj._tempCanvas.height);
+  gifObj.addFrame(gifObj._tempCanvas, { copy: true, delay: GIF_DELAY });
+
+  gifFramesCaptured++;
+  const pct = Math.round(gifFramesCaptured / GIF_FRAMES * 100);
+  document.getElementById('gif-bar').style.width   = pct + '%';
+  document.getElementById('gif-label').textContent = `Capturing… ${pct}%`;
+
+  if (gifFramesCaptured >= GIF_FRAMES) {
+    gifRecording = false;
+    const btn    = document.getElementById('gif-btn');
+    btn.textContent = '● Record GIF';
+    btn.classList.remove('recording');
+    btn.disabled = true;
+    document.getElementById('gif-bar').style.width   = '0%';
+    document.getElementById('gif-label').textContent = 'Encoding GIF…';
+    gifObj.render();
+  }
+}
+
+function _gifResetUI() {
+  const btn = document.getElementById('gif-btn');
+  btn.textContent = '● Record GIF';
+  btn.classList.remove('recording');
+  btn.disabled    = false;
+  document.getElementById('gif-progress').style.display = 'none';
+  gifFramesCaptured = 0;
+}
+</script>
+
+<script>
+// ── World map inset: live terrain map of the current seed ──
+// Reads the shared flow-field grid (elev + coastline) without touching
+// the main sketch. Re-renders whenever the world or palette changes.
+(function () {
+  const panel = document.getElementById('minimap-panel');
+  const cv = document.getElementById('minimap');
+  const label = document.getElementById('minimap-label');
+  if (!panel || !cv) return;
+  let lastFF = null, lastPalette = null;
+
+  function render() {
+    if (typeof flowField === 'undefined' || !flowField || !flowField.length) return;
+    const gh = flowField.length, gw = flowField[0].length;
+    const mw = 236, mh = Math.max(1, Math.round(mw * gh / gw));
+    cv.width = mw; cv.height = mh;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(mw, mh);
+    const pal = (typeof PALETTE !== 'undefined' && PALETTE) ? PALETTE : [[10,12,20],[230,230,240]];
+    for (let y = 0; y < mh; y++) {
+      for (let x = 0; x < mw; x++) {
+        const gx = Math.min(gw - 1, Math.floor(x / mw * gw));
+        const gy = Math.min(gh - 1, Math.floor(y / mh * gh));
+        const cell = flowField[gy][gx];
+        let e = cell.elev; if (e < 0) e = 0; else if (e > 1) e = 1;
+        const ci = Math.max(0, Math.min(pal.length - 1, Math.floor(e * (pal.length - 1))));
+        const c = pal[ci];
+        let r = c[0], g = c[1], b = c[2];
+        if (cell.isCoast) { r = 245; g = 248; b = 255; }   // white coastline
+        const idx = (y * mw + x) * 4;
+        img.data[idx] = r; img.data[idx+1] = g; img.data[idx+2] = b; img.data[idx+3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function tick() {
+    try {
+      const pal = (typeof PALETTE !== 'undefined') ? PALETTE : null;
+      if (typeof flowField !== 'undefined' && flowField &&
+          (flowField !== lastFF || pal !== lastPalette)) {
+        lastFF = flowField; lastPalette = pal;
+        render();
+      }
+    } catch (e) {}
+    requestAnimationFrame(tick);
+  }
+
+  label.addEventListener('click', () => {
+    panel.classList.toggle('collapsed');
+    const on = !panel.classList.contains('collapsed');
+    label.textContent = 'World Map · Terrain ' + (on ? '▾' : '▸');
+  });
+  tick();
+})();
+</script>
+</body>
+</html>

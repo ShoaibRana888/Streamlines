@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Universe 6529 — Flow</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #030508;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Space Mono', 'Courier New', monospace;
+      color: rgba(160, 210, 255, 0.7);
+    }
+
+    #canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    #canvas-container canvas { display: block; }
+
+    #corner-tl {
+      position: absolute; top: 20px; left: 20px;
+      font-size: 10px; letter-spacing: 0.25em; line-height: 1.8;
+      text-transform: uppercase; pointer-events: none; opacity: 0.6;
+    }
+    #corner-tr {
+      position: absolute; top: 20px; right: 20px;
+      font-size: 10px; letter-spacing: 0.2em; line-height: 1.8;
+      text-transform: uppercase; text-align: right; pointer-events: none; opacity: 0.6;
+    }
+    #corner-br {
+      position: absolute; bottom: 20px; right: 20px;
+      font-size: 9px; letter-spacing: 0.2em; opacity: 0.3; pointer-events: none;
+    }
+
+    /* ── WORLD MAP INSET ── */
+    #minimap-panel {
+      position: absolute; bottom: 20px; left: 20px;
+      background: rgba(4, 10, 20, 0.72);
+      border: 1px solid rgba(80, 140, 220, 0.28);
+      border-radius: 4px;
+      padding: 8px 8px 6px;
+      backdrop-filter: blur(3px);
+      pointer-events: none;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+    }
+    #minimap-label {
+      font-size: 8px; letter-spacing: 0.28em; text-transform: uppercase;
+      opacity: 0.55; margin-bottom: 6px;
+    }
+    #minimap {
+      display: block; width: 240px; height: auto;
+      border: 1px solid rgba(80,140,220,0.18);
+      image-rendering: auto;
+    }
+    #minimap-panel.hidden { display: none; }
+
+    #sidebar {
+      width: 260px; min-width: 260px;
+      background: rgba(5, 10, 20, 0.95);
+      border-left: 1px solid rgba(80, 140, 220, 0.12);
+      display: flex; flex-direction: column; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: rgba(80,140,220,0.2) transparent;
+    }
+    #sidebar::-webkit-scrollbar { width: 4px; }
+    #sidebar::-webkit-scrollbar-thumb { background: rgba(80,140,220,0.2); border-radius: 2px; }
+
+    .sidebar-header {
+      padding: 20px 20px 14px;
+      border-bottom: 1px solid rgba(80, 140, 220, 0.1);
+      font-size: 9px; letter-spacing: 0.35em; text-transform: uppercase; opacity: 0.5;
+    }
+
+    .section { padding: 16px 20px; border-bottom: 1px solid rgba(80, 140, 220, 0.07); }
+    .section-label {
+      font-size: 8px; letter-spacing: 0.3em; text-transform: uppercase;
+      opacity: 0.4; margin-bottom: 12px;
+    }
+
+    /* word input */
+    #word-input {
+      width: 100%;
+      background: rgba(80,140,220,0.06);
+      border: 1px solid rgba(80,140,220,0.25);
+      color: rgba(200,230,255,0.95);
+      font-family: inherit; font-size: 16px; font-weight: 700;
+      letter-spacing: 0.18em; text-align: center; text-transform: uppercase;
+      padding: 10px 8px; outline: none; margin-bottom: 8px;
+    }
+    #word-input:focus { border-color: rgba(100,180,255,0.6); }
+
+    .ctrl-row { margin-bottom: 14px; }
+    .ctrl-row:last-child { margin-bottom: 0; }
+    .ctrl-label {
+      display: flex; justify-content: space-between;
+      font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+      opacity: 0.5; margin-bottom: 6px;
+    }
+    .ctrl-label span { opacity: 1; color: rgba(140,200,255,0.8); }
+
+    input[type=range] {
+      -webkit-appearance: none; width: 100%; height: 2px;
+      background: rgba(80,140,220,0.2); outline: none; border-radius: 1px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%;
+      background: rgba(100,180,255,0.8); cursor: pointer; transition: background 0.1s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover { background: rgba(180,230,255,1); }
+
+    .palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .palette-btn {
+      border: 1px solid rgba(80,140,220,0.15); border-radius: 3px; cursor: pointer;
+      padding: 7px 8px; font-family: inherit; font-size: 8px; letter-spacing: 0.15em;
+      text-transform: uppercase; color: rgba(160,210,255,0.6); background: transparent;
+      transition: all 0.15s; text-align: center;
+    }
+    .palette-btn:hover { border-color: rgba(100,180,255,0.4); color: rgba(200,230,255,0.9); }
+    .palette-btn.active {
+      border-color: rgba(100,180,255,0.7); color: rgba(220,240,255,1); background: rgba(80,140,220,0.12);
+    }
+    .palette-swatch { display: flex; gap: 2px; margin-bottom: 5px; justify-content: center; }
+    .swatch-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    .action-btn {
+      width: 100%; background: transparent; border: 1px solid rgba(80,140,220,0.2);
+      color: rgba(140,190,255,0.6); font-family: inherit; font-size: 9px;
+      letter-spacing: 0.2em; text-transform: uppercase; padding: 9px; cursor: pointer;
+      margin-bottom: 6px; transition: all 0.15s;
+    }
+    .action-btn:hover {
+      background: rgba(80,140,220,0.1); border-color: rgba(100,180,255,0.5); color: rgba(200,230,255,0.9);
+    }
+    .action-btn:last-child { margin-bottom: 0; }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; }
+    .toggle-row .ctrl-label { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+
+<div id="canvas-wrap">
+  <div id="canvas-container" style="position:relative;"></div>
+  <div id="corner-tl">
+    <div id="world-name">Universe 6529</div>
+    <div id="world-sub" style="opacity:0.5;font-size:9px;">ALTERNATE UNIVERSE · GLYPH FIELD</div>
+  </div>
+  <div id="corner-tr">
+    <div id="glyph-range">SEED · 6529</div>
+    <div style="opacity:0.4;font-size:9px;">PROCEDURAL · GLYPH TERRAIN</div>
+  </div>
+  <div id="corner-br">S — save · C — clear</div>
+
+  <div id="minimap-panel">
+    <div id="minimap-label">World Map · Elevation</div>
+    <canvas id="minimap"></canvas>
+  </div>
+</div>
+
+<div id="sidebar">
+  <div class="sidebar-header">Universe 6529 / Controls</div>
+
+  <div class="section">
+    <div class="section-label">Glyph Seed</div>
+    <input id="word-input" value="6529" maxlength="8" spellcheck="false">
+    <div class="ctrl-row" style="margin-top:12px;">
+      <div class="ctrl-label">Emboss Depth <span id="val-emboss">1.0</span></div>
+      <input type="range" id="sl-emboss" min="0.2" max="1.6" step="0.05" value="1.0">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Terrain Noise <span id="val-terr">0.35</span></div>
+      <input type="range" id="sl-terr" min="0" max="1.0" step="0.05" value="0.35">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Boundary Glow <span id="val-bound">0.90</span></div>
+      <input type="range" id="sl-bound" min="0" max="1.5" step="0.05" value="0.9">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Outfield Flow <span id="val-out">0.35</span></div>
+      <input type="range" id="sl-out" min="0" max="0.9" step="0.05" value="0.35">
+    </div>
+    <div class="toggle-row" style="margin-top:4px;">
+      <div class="ctrl-label">Spawn On Glyph <span id="val-bias">on</span></div>
+      <button class="action-btn" id="btn-bias" style="width:auto;padding:5px 12px;margin:0;">toggle</button>
+    </div>
+    <div class="toggle-row" style="margin-top:10px;">
+      <div class="ctrl-label">World Map <span id="val-map">on</span></div>
+      <button class="action-btn" id="btn-map" style="width:auto;padding:5px 12px;margin:0;">toggle</button>
+    </div>
+    <div class="toggle-row" style="margin-top:10px;">
+      <div class="ctrl-label">Glyph Shape <span id="val-style">text</span></div>
+      <button class="action-btn" id="btn-style" style="width:auto;padding:5px 12px;margin:0;">text / emblem</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Particles</div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Count <span id="val-count">7000</span></div>
+      <input type="range" id="sl-count" min="500" max="25000" step="500" value="7000">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Speed <span id="val-speed">1.4</span></div>
+      <input type="range" id="sl-speed" min="0.3" max="4.0" step="0.1" value="1.4">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Trail Length <span id="val-trail">220</span></div>
+      <input type="range" id="sl-trail" min="40" max="600" step="10" value="220">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Trail Fade <span id="val-fade">16</span></div>
+      <input type="range" id="sl-fade" min="2" max="60" step="1" value="16">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Flow</div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Breathe Speed <span id="val-breathe">280</span></div>
+      <input type="range" id="sl-breathe" min="60" max="800" step="20" value="280">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Noise Chaos <span id="val-chaos">0.45</span></div>
+      <input type="range" id="sl-chaos" min="0" max="2.0" step="0.05" value="0.45">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Glow Layers <span id="val-glow">3</span></div>
+      <input type="range" id="sl-glow" min="1" max="6" step="1" value="3">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Color Palette</div>
+    <div class="palette-grid" id="palette-grid"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Actions</div>
+    <button class="action-btn" onclick="regenWorld()">Regenerate Terrain</button>
+    <button class="action-btn" onclick="clearCanvas()">Clear Canvas</button>
+    <button class="action-btn" onclick="saveSnapshot()">Save PNG Snapshot</button>
+    <button class="action-btn" onclick="respawnParticles()">Respawn Particles</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// UNIVERSE 6529 — a self-contained "world" whose terrain is the
+// glyphs 6529, so the flow field draws them. Nothing else in the
+// project folder is referenced or modified.
+// ═══════════════════════════════════════════════════════════
+
+const GRID_W = 1024;
+const GRID_H = 512;
+
+const PALETTES = {
+  neon: {
+    label: 'Neon 6529',
+    swatches: ['#04121f','#0a3a66','#1878d0','#38c8ff','#a0f0ff','#ffffff'],
+    colors: [[4,14,28],[8,40,80],[18,110,190],[56,190,255],[150,235,255],[255,255,255]],
+  },
+  ice: {
+    label: 'Ice / Blue',
+    swatches: ['#dff0ff','#8cc8ff','#50a0f0','#2864c8','#1440a0','#b4e6ff'],
+    colors: [[20,40,80],[40,100,200],[80,160,240],[140,200,255],[200,235,255],[255,255,255]],
+  },
+  fire: {
+    label: 'Fire / Ember',
+    swatches: ['#180400','#800010','#cc2000','#ff6010','#ffb040','#fff0c0'],
+    colors: [[16,4,0],[90,8,10],[190,40,0],[255,110,20],[255,190,90],[255,245,200]],
+  },
+  aurora: {
+    label: 'Aurora',
+    swatches: ['#01120f','#003840','#006860','#00c880','#40ffb0','#e0fff2'],
+    colors: [[2,16,14],[0,56,64],[0,120,100],[0,200,128],[100,255,190],[224,255,242]],
+  },
+  dusk: {
+    label: 'Dusk',
+    swatches: ['#10041a','#401060','#802090','#d060c0','#ff9ad8','#ffe0f5'],
+    colors: [[16,4,26],[64,16,96],[128,32,144],[210,96,196],[255,154,216],[255,224,245]],
+  },
+  mono: {
+    label: 'Mono',
+    swatches: ['#000000','#303030','#606060','#a0a0a0','#d8d8d8','#ffffff'],
+    colors: [[6,6,6],[48,48,48],[96,96,96],[160,160,160],[216,216,216],[255,255,255]],
+  },
+  // ── palettes carried over from Elsewhere ──
+  ocean: {
+    label: 'Ocean',
+    swatches: ['#001840','#0060b0','#00a8c0','#00c8b4','#b4a050','#fff'],
+    colors: [[0,18,64],[0,48,120],[0,96,180],[0,160,200],[0,200,190],[180,160,80],[255,255,255]],
+  },
+  world: {
+    label: 'World Map',
+    swatches: ['#0a1a3f','#0d4a8c','#1f8fb0','#3aa66a','#c9b45a','#ffffff'],
+    colors: [[10,26,63],[13,74,140],[31,143,176],[58,166,106],[120,150,70],[201,180,90],[255,255,255]],
+  },
+  fidenza: {
+    label: 'Fidenza',
+    swatches: ['#DB4F54','#E67D32','#FCD265','#B8D9CE','#29A691','#315F8C'],
+    colors: [[219,79,84],[230,125,50],[252,210,101],[247,177,161],[184,217,206],[41,166,145],[18,26,51],[49,95,140],[124,169,191]],
+  },
+  miami: {
+    label: 'Miami',
+    swatches: ['#E0E0E0','#F2BDC6','#4E9FD9','#89CDF0','#F0B96C','#7670BA'],
+    colors: [[224,224,224],[242,189,198],[78,159,217],[137,205,240],[240,185,108],[242,208,85],[118,112,186]],
+  },
+  seoul: {
+    label: 'Seoul',
+    swatches: ['#8093A6','#516D94','#343E4D','#D47985','#C7BFB3','#102440'],
+    colors: [[128,147,166],[81,109,148],[52,62,77],[212,121,133],[199,191,179],[16,36,64]],
+  },
+  berlin: {
+    label: 'Berlin',
+    swatches: ['#384F66','#E68627','#A62714','#751A1A','#1D2E45','#40232A'],
+    colors: [[56,79,102],[36,62,89],[230,134,39],[166,39,20],[117,26,26],[29,46,69],[64,35,42]],
+  },
+  edinburgh: {
+    label: 'Edinburgh',
+    swatches: ['#F5F2EB','#DE351B','#385766','#F0851A','#F7B819','#1F403A'],
+    colors: [[245,242,235],[222,53,27],[56,87,102],[240,133,26],[247,184,25],[31,64,58]],
+  },
+  seattle: {
+    label: 'Seattle',
+    swatches: ['#62879E','#EBC26A','#BABD9D','#33402D','#1F2933','#D9CFBA'],
+    colors: [[98,135,158],[235,194,106],[186,189,157],[51,64,45],[31,41,51],[217,207,186]],
+  },
+  austin: {
+    label: 'Austin',
+    swatches: ['#1B73B3','#DEA2A9','#459299','#F0C030','#E05B22','#EBB4A0'],
+    colors: [[27,115,179],[46,63,115],[222,162,169],[69,146,153],[240,192,48],[224,91,34]],
+  },
+};
+
+// 6529 emblem — exact vector trace of the mark, as [x,y,w,h] fractions of a unit square
+const EMBLEM_RECTS = [[0.0,0.0,1.0,0.05895],[0.0,0.05895,0.05895,0.05825],[0.0,0.1172,1.0,0.05895],[0.0,0.17614,0.05895,0.05895],[0.94105,0.17614,0.05895,0.05895],[0.0,0.23509,1.0,0.05895],[0.0,0.35298,1.0,0.05895],[0.0,0.41193,0.05895,0.05895],[0.94105,0.41193,0.05895,0.05895],[0.0,0.47087,0.47087,0.05825],[0.52913,0.47087,0.47087,0.05825],[0.41193,0.52982,0.05895,0.05825],[0.52913,0.52982,0.05895,0.05825],[0.0,0.58807,0.47087,0.05895],[0.52913,0.58807,0.47087,0.05895],[0.0,0.70596,1.0,0.05895],[0.0,0.76491,0.05895,0.05895],[0.94105,0.76491,0.05895,0.05895],[0.0,0.82386,1.0,0.05895],[0.94105,0.8828,0.05895,0.05825],[0.0,0.94105,1.0,0.05895]];
+
+let CONFIG = {
+  numParticles: 7000,
+  particleSpeed: 1.4,
+  particleLifeMax: 220,
+  bgFade: 16,
+  breathePeriod: 280,
+  noiseChaos: 0.45,
+  glowLayers: 3,
+  embossDepth: 1.0,
+  terrainNoise: 0.35,
+  spawnBias: true,
+  boundaryGlow: 0.9,
+  outfieldFlow: 0.35,
+  word: '6529',
+  shape: 'text',   // 'text' = typed glyphs drive the flow, 'emblem' = the 6529 mark drives it
+};
+
+let currentPaletteKey = 'neon';
+let PALETTE = PALETTES.neon.colors;
+
+let terrain = null;      // GRID_H x GRID_W  values 0..1
+let glyphMask = null;    // GRID_H x GRID_W  values 0..1 (1 = on glyph)
+let shoreField = null;   // GRID_H x GRID_W  proximity to void/land boundary (0..1)
+let shorePoints = [];    // grid coords along the exact boundary crossing
+let flowField = [];
+let particles = [];
+let breatheT = 0;
+let p5instance = null;
+let canvasW = 0, canvasH = 0;
+let needRespawn = false, needClear = false, needBlocksRedraw = false;
+let pendingParticleCount = null;
+
+// ── build glyph mask by rasterizing the word into the grid ──
+function buildGlyphMask(word) {
+  const off = document.createElement('canvas');
+  off.width = GRID_W; off.height = GRID_H;
+  const ctx = off.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, GRID_W, GRID_H);
+  ctx.fillStyle = '#fff';
+
+  if (CONFIG.shape === 'emblem') {
+    // rasterize the 6529 emblem (square) centered in the grid
+    const side = Math.min(GRID_W, GRID_H) * 0.9;
+    const ox = (GRID_W - side) / 2, oy = (GRID_H - side) / 2;
+    for (let i = 0; i < EMBLEM_RECTS.length; i++) {
+      const r = EMBLEM_RECTS[i];
+      ctx.fillRect(ox + r[0]*side, oy + r[1]*side, r[2]*side, r[3]*side);
+    }
+  } else {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // fit font size to width
+    let fs = Math.floor(GRID_H * 0.62);
+    ctx.font = `700 ${fs}px "Space Mono", "Courier New", monospace`;
+    const targetW = GRID_W * 0.82;
+    let w = ctx.measureText(word).width;
+    if (w > 0) { fs = Math.floor(fs * targetW / w); }
+    fs = Math.max(40, Math.min(fs, Math.floor(GRID_H * 0.75)));
+    ctx.font = `700 ${fs}px "Space Mono", "Courier New", monospace`;
+    ctx.fillText(word, GRID_W / 2, GRID_H / 2 + GRID_H * 0.02);
+  }
+
+  const img = ctx.getImageData(0, 0, GRID_W, GRID_H).data;
+  let mask = [];
+  for (let y = 0; y < GRID_H; y++) {
+    let row = new Float32Array(GRID_W);
+    for (let x = 0; x < GRID_W; x++) {
+      row[x] = img[(y * GRID_W + x) * 4] / 255;
+    }
+    mask.push(row);
+  }
+  return mask;
+}
+
+// separable box blur to soften glyph edges into smooth slopes
+function blur(field, radius, passes) {
+  const H = field.length, W = field[0].length;
+  let src = field.map(r => Float32Array.from(r));
+  for (let p = 0; p < passes; p++) {
+    // horizontal
+    let tmp = src.map(r => new Float32Array(W));
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let s = 0, n = 0;
+        for (let k = -radius; k <= radius; k++) {
+          let xx = x + k;
+          if (xx < 0 || xx >= W) continue;
+          s += src[y][xx]; n++;
+        }
+        tmp[y][x] = s / n;
+      }
+    }
+    // vertical
+    let out = tmp.map(r => new Float32Array(W));
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let s = 0, n = 0;
+        for (let k = -radius; k <= radius; k++) {
+          let yy = y + k;
+          if (yy < 0 || yy >= H) continue;
+          s += tmp[yy][x]; n++;
+        }
+        out[y][x] = s / n;
+      }
+    }
+    src = out;
+  }
+  return src;
+}
+
+function generateTerrain(p) {
+  const raw = buildGlyphMask(CONFIG.word);
+  glyphMask = blur(raw, 3, 1);              // crisp-ish mask for spawn bias
+  const soft = blur(raw, 9, 2);             // smooth emboss for the flow field
+
+  // ── boundary between void and land (coastline where soft mask ≈ 0.5) ──
+  shoreField = [];
+  shorePoints = [];
+  const sig2 = 2 * 0.12 * 0.12;
+  for (let y = 0; y < GRID_H; y++) {
+    let row = new Float32Array(GRID_W);
+    for (let x = 0; x < GRID_W; x++) {
+      let d = soft[y][x] - 0.5;
+      row[x] = Math.exp(-(d * d) / sig2);   // peaks on the shoreline, fades away
+    }
+    shoreField.push(row);
+  }
+  for (let y = 1; y < GRID_H; y += 2) {
+    for (let x = 1; x < GRID_W; x += 2) {
+      let c = soft[y][x] - 0.5;
+      if (c * (soft[y][x-1] - 0.5) < 0 || c * (soft[y-1][x] - 0.5) < 0) {
+        shorePoints.push({ x, y });
+      }
+    }
+  }
+
+  const nseed = Math.random() * 1000;
+  let t = [];
+  for (let y = 0; y < GRID_H; y++) {
+    let row = new Float32Array(GRID_W);
+    for (let x = 0; x < GRID_W; x++) {
+      // base organic terrain
+      let v  = p.noise(x*0.004 + nseed, y*0.004) * 1.0;
+          v += p.noise(x*0.013 + nseed, y*0.013) * 0.5;
+          v += p.noise(x*0.04  + nseed, y*0.04)  * 0.25;
+      v /= 1.75;
+      let base = v * CONFIG.terrainNoise;
+      // glyph pushes terrain up into raised plateaus
+      let g = soft[y][x];
+      let elev = base + g * CONFIG.embossDepth;
+      row[x] = elev;
+    }
+    t.push(row);
+  }
+  // normalize 0..1
+  let mn = Infinity, mx = -Infinity;
+  for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) {
+    if (t[y][x] < mn) mn = t[y][x];
+    if (t[y][x] > mx) mx = t[y][x];
+  }
+  let rng = (mx - mn) || 1;
+  for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) {
+    t[y][x] = (t[y][x] - mn) / rng;
+  }
+  return t;
+}
+
+function buildFlowField(t) {
+  const H = t.length, W = t[0].length;
+  let ff = [];
+  for (let y = 0; y < H; y++) {
+    let row = [];
+    for (let x = 0; x < W; x++) {
+      let x0 = Math.max(0,x-1), x1 = Math.min(W-1,x+1);
+      let y0 = Math.max(0,y-1), y1 = Math.min(H-1,y+1);
+      let gx = t[y][x1] - t[y][x0];
+      let gy = t[y1][x] - t[y0][x];
+      row.push({ gx, gy, elev: t[y][x] });
+    }
+    ff.push(row);
+  }
+  return ff;
+}
+
+class Particle {
+  constructor(p) { this.p = p; this.reset(true); }
+  reset(stagger) {
+    const p = this.p;
+    // decide role: some particles wander the void (outfields), rest trace glyphs
+    this.wander = (p.random() < CONFIG.outfieldFlow);
+    let placed = false;
+    if (this.wander && glyphMask) {
+      // spawn out in the void, away from the glyphs
+      for (let tries = 0; tries < 10 && !placed; tries++) {
+        let gx = Math.floor(p.random(GRID_W));
+        let gy = Math.floor(p.random(GRID_H));
+        if (glyphMask[gy][gx] < 0.25) {
+          this.x = (gx / GRID_W) * canvasW;
+          this.y = (gy / GRID_H) * canvasH;
+          placed = true;
+        }
+      }
+    } else if (CONFIG.spawnBias && glyphMask) {
+      // spawn onto glyph strokes so the word fills in
+      for (let tries = 0; tries < 8 && !placed; tries++) {
+        let gx = Math.floor(p.random(GRID_W));
+        let gy = Math.floor(p.random(GRID_H));
+        if (glyphMask[gy][gx] > 0.4) {
+          this.x = (gx / GRID_W) * canvasW;
+          this.y = (gy / GRID_H) * canvasH;
+          placed = true;
+        }
+      }
+    }
+    if (!placed) { this.x = p.random(canvasW); this.y = p.random(canvasH); }
+    this.maxLife = CONFIG.particleLifeMax * p.random(0.6, 1.0);
+    this.life = stagger ? p.random(this.maxLife) : 0;
+    this.px = this.x; this.py = this.y;
+    this.elev = 0.5;
+    this.shore = 0;
+  }
+  getCell(x, y) {
+    if (!flowField.length) return { gx:0, gy:0.1, elev:0.5 };
+    let tx = Math.max(0, Math.min(GRID_W-1, Math.floor((x/canvasW)*GRID_W)));
+    let ty = Math.max(0, Math.min(GRID_H-1, Math.floor((y/canvasH)*GRID_H)));
+    return flowField[ty][tx];
+  }
+  sampleShore(x, y) {
+    if (!shoreField) return 0;
+    let tx = Math.max(0, Math.min(GRID_W-1, Math.floor((x/canvasW)*GRID_W)));
+    let ty = Math.max(0, Math.min(GRID_H-1, Math.floor((y/canvasH)*GRID_H)));
+    return shoreField[ty][tx];
+  }
+  update(breathe) {
+    const p = this.p;
+    this.px = this.x; this.py = this.y;
+    let cell = this.getCell(this.x, this.y);
+    let angle;
+    if (this.wander) {
+      // ambient random flow through the outfields (curling noise field)
+      let n = p.noise(this.x*0.0022, this.y*0.0022, breatheT*0.004);
+      angle = n * Math.PI * 4.0;
+      angle += (p.noise(this.x*0.006, this.y*0.006, breatheT*0.01) - 0.5) * Math.PI * (0.5 + CONFIG.noiseChaos);
+    } else {
+      // flow along contours (perpendicular to gradient)
+      angle = Math.atan2(cell.gy, cell.gx) + Math.PI / 2;
+      let noiseAngle = (p.noise(this.x*0.003, this.y*0.003, breatheT*0.005) - 0.5) * Math.PI;
+      angle += noiseAngle * CONFIG.noiseChaos;
+    }
+    let spd = CONFIG.particleSpeed * p.random(0.5, 1.5);
+    let speedMult = 0.5 + 0.5 * breathe;
+    this.x += Math.cos(angle) * spd * speedMult;
+    this.y += Math.sin(angle) * spd * speedMult;
+    this.elev = cell.elev;
+    this.shore = this.sampleShore(this.x, this.y);
+    this.life++;
+    if (this.life > CONFIG.particleLifeMax || this.x<0 || this.x>canvasW || this.y<0 || this.y>canvasH) {
+      this.reset(false);
+    }
+  }
+  draw(breathe) {
+    const p = this.p;
+    let lifeRatio = this.life / CONFIG.particleLifeMax;
+    let alpha = Math.sin(lifeRatio * Math.PI) * 255 * (0.5 + 0.5 * breathe);
+    if (this.wander) alpha *= 0.7;   // outfield flow sits quieter than the glyphs
+    let ci = Math.max(0, Math.min(PALETTE.length-1, Math.floor(this.elev * (PALETTE.length-1))));
+    let c = PALETTE[ci];
+    // white hue where a particle rides the void/land boundary
+    if (this.shore > 0.3 && CONFIG.boundaryGlow > 0) {
+      let m = Math.min(1, (this.shore - 0.3) / 0.6) * CONFIG.boundaryGlow;
+      c = [ c[0] + (255 - c[0]) * m, c[1] + (255 - c[1]) * m, c[2] + (255 - c[2]) * m ];
+    }
+    for (let g = CONFIG.glowLayers; g >= 1; g--) {
+      let a = (alpha / CONFIG.glowLayers) * (CONFIG.glowLayers - g + 1) * 0.6;
+      p.stroke(c[0], c[1], c[2], a);
+      p.strokeWeight(g * 1.2);
+      p.line(this.px, this.py, this.x, this.y);
+    }
+  }
+}
+
+// ── UI ──
+function buildPaletteGrid() {
+  const el = document.getElementById('palette-grid');
+  el.innerHTML = '';
+  Object.entries(PALETTES).forEach(([key, pal]) => {
+    const btn = document.createElement('button');
+    btn.className = 'palette-btn' + (key === currentPaletteKey ? ' active' : '');
+    btn.dataset.key = key;
+    const sw = pal.swatches.map(c => `<div class="swatch-dot" style="background:${c}"></div>`).join('');
+    btn.innerHTML = `<div class="palette-swatch">${sw}</div>${pal.label}`;
+    btn.addEventListener('click', () => {
+      currentPaletteKey = key; PALETTE = pal.colors;
+      document.querySelectorAll('.palette-btn').forEach(b => b.classList.toggle('active', b.dataset.key === key));
+      renderMap();
+    });
+    el.appendChild(btn);
+  });
+}
+
+function wireSliders() {
+  const sliders = [
+    { id: 'sl-count',   val: 'val-count',   key: 'numParticles',    parse: parseInt,   fmt: v => v.toLocaleString() },
+    { id: 'sl-speed',   val: 'val-speed',   key: 'particleSpeed',   parse: parseFloat, fmt: v => v.toFixed(1) },
+    { id: 'sl-trail',   val: 'val-trail',   key: 'particleLifeMax', parse: parseInt,   fmt: v => v },
+    { id: 'sl-fade',    val: 'val-fade',    key: 'bgFade',          parse: parseInt,   fmt: v => v },
+    { id: 'sl-breathe', val: 'val-breathe', key: 'breathePeriod',   parse: parseInt,   fmt: v => v },
+    { id: 'sl-chaos',   val: 'val-chaos',   key: 'noiseChaos',      parse: parseFloat, fmt: v => v.toFixed(2) },
+    { id: 'sl-glow',    val: 'val-glow',    key: 'glowLayers',      parse: parseInt,   fmt: v => v },
+  ];
+  sliders.forEach(s => {
+    const el = document.getElementById(s.id), valEl = document.getElementById(s.val);
+    el.addEventListener('input', () => {
+      const v = s.parse(el.value); valEl.textContent = s.fmt(v);
+      if (s.key === 'numParticles') pendingParticleCount = v; else CONFIG[s.key] = v;
+    });
+    el.addEventListener('change', () => {
+      if (s.key === 'numParticles' && pendingParticleCount !== null) {
+        CONFIG.numParticles = pendingParticleCount; pendingParticleCount = null; needRespawn = true;
+      }
+    });
+  });
+
+  // terrain sliders (regenerate on change)
+  const embEl = document.getElementById('sl-emboss'), embVal = document.getElementById('val-emboss');
+  embEl.addEventListener('input', () => { CONFIG.embossDepth = parseFloat(embEl.value); embVal.textContent = CONFIG.embossDepth.toFixed(2); });
+  embEl.addEventListener('change', regenWorld);
+  const terEl = document.getElementById('sl-terr'), terVal = document.getElementById('val-terr');
+  terEl.addEventListener('input', () => { CONFIG.terrainNoise = parseFloat(terEl.value); terVal.textContent = CONFIG.terrainNoise.toFixed(2); });
+  terEl.addEventListener('change', regenWorld);
+
+  const bndEl = document.getElementById('sl-bound'), bndVal = document.getElementById('val-bound');
+  bndEl.addEventListener('input', () => { CONFIG.boundaryGlow = parseFloat(bndEl.value); bndVal.textContent = CONFIG.boundaryGlow.toFixed(2); });
+
+  const outEl = document.getElementById('sl-out'), outVal = document.getElementById('val-out');
+  outEl.addEventListener('input', () => { CONFIG.outfieldFlow = parseFloat(outEl.value); outVal.textContent = CONFIG.outfieldFlow.toFixed(2); });
+  outEl.addEventListener('change', () => { needRespawn = true; });
+
+  // world map toggle
+  document.getElementById('btn-map').addEventListener('click', () => {
+    const panel = document.getElementById('minimap-panel');
+    panel.classList.toggle('hidden');
+    document.getElementById('val-map').textContent = panel.classList.contains('hidden') ? 'off' : 'on';
+  });
+
+  // word input
+  const wIn = document.getElementById('word-input');
+  wIn.addEventListener('change', () => {
+    let w = wIn.value.trim() || '6529';
+    CONFIG.word = w;
+    document.getElementById('world-name').textContent = 'Universe ' + w;
+    document.getElementById('glyph-range').textContent = 'SEED · ' + w;
+    regenWorld();
+  });
+
+  // spawn bias toggle
+  document.getElementById('btn-bias').addEventListener('click', () => {
+    CONFIG.spawnBias = !CONFIG.spawnBias;
+    document.getElementById('val-bias').textContent = CONFIG.spawnBias ? 'on' : 'off';
+    needRespawn = true;
+  });
+
+  // glyph shape toggle (typed text <-> 6529 emblem) — both flow the same way
+  document.getElementById('btn-style').addEventListener('click', () => {
+    CONFIG.shape = (CONFIG.shape === 'text') ? 'emblem' : 'text';
+    document.getElementById('val-style').textContent = CONFIG.shape;
+    regenWorld();
+  });
+}
+
+function regenWorld() {
+  if (!p5instance) return;
+  terrain = generateTerrain(p5instance);
+  flowField = buildFlowField(terrain);
+  renderMap();
+  needClear = true; needRespawn = true; needBlocksRedraw = true;
+}
+
+// ── world map inset: paints the generated elevation with its coastline ──
+function renderMap() {
+  const cv = document.getElementById('minimap');
+  if (!cv || !terrain) return;
+  const mw = 240, mh = Math.round(mw * GRID_H / GRID_W);
+  cv.width = mw; cv.height = mh;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(mw, mh);
+  for (let y = 0; y < mh; y++) {
+    for (let x = 0; x < mw; x++) {
+      let gx = Math.min(GRID_W-1, Math.floor(x / mw * GRID_W));
+      let gy = Math.min(GRID_H-1, Math.floor(y / mh * GRID_H));
+      let e = terrain[gy][gx];
+      let ci = Math.max(0, Math.min(PALETTE.length-1, Math.floor(e * (PALETTE.length-1))));
+      let c = PALETTE[ci];
+      let r = c[0], g = c[1], b = c[2];
+      let sh = shoreField ? shoreField[gy][gx] : 0;
+      if (sh > 0.5) { let m = (sh - 0.5) / 0.5; r += (255-r)*m; g += (255-g)*m; b += (255-b)*m; }
+      let idx = (y * mw + x) * 4;
+      img.data[idx] = r; img.data[idx+1] = g; img.data[idx+2] = b; img.data[idx+3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// ── BLOCKS render: bold monochrome glyphs sliced by white channels + frame ──
+function drawBlocks(p) {
+  const BG = 247, INK = 95;
+  p.background(BG);
+  // fit the square emblem into the canvas, centered, with margin
+  const margin = 0.12;
+  const side = Math.min(canvasW, canvasH) * (1 - margin * 2);
+  const ox = (canvasW - side) / 2;
+  const oy = (canvasH - side) / 2;
+  p.noStroke();
+  p.fill(INK);
+  for (let i = 0; i < EMBLEM_RECTS.length; i++) {
+    const r = EMBLEM_RECTS[i];
+    // snap edges to integer pixels so adjacent bars tile seamlessly
+    const X  = Math.round(ox + r[0] * side);
+    const Y  = Math.round(oy + r[1] * side);
+    const X2 = Math.round(ox + (r[0] + r[2]) * side);
+    const Y2 = Math.round(oy + (r[1] + r[3]) * side);
+    p.rect(X, Y, X2 - X, Y2 - Y);
+  }
+}
+
+function clearCanvas()      { needClear = true; needBlocksRedraw = true; }
+function respawnParticles() { needRespawn = true; }
+function saveSnapshot()     { if (p5instance) p5instance.saveCanvas('universe_' + CONFIG.word + '_' + Date.now(), 'png'); }
+
+new p5(function(p) {
+  p5instance = p;
+
+  function computeCanvasSize() {
+    const aspect = GRID_W / GRID_H;
+    const availW = window.innerWidth - 260, availH = window.innerHeight;
+    let w, h;
+    if (availW / availH > aspect) { h = availH * 0.92; w = h * aspect; }
+    else { w = availW * 0.92; h = w / aspect; }
+    return { w: Math.floor(w), h: Math.floor(h) };
+  }
+
+  p.setup = function() {
+    const sz = computeCanvasSize();
+    canvasW = sz.w; canvasH = sz.h;
+    let cnv = p.createCanvas(canvasW, canvasH);
+    cnv.parent('canvas-container');
+    p.colorMode(p.RGB, 255);
+    p.noFill();
+
+    terrain = generateTerrain(p);
+    flowField = buildFlowField(terrain);
+    for (let i = 0; i < CONFIG.numParticles; i++) particles.push(new Particle(p));
+    p.background(0);
+
+    buildPaletteGrid();
+    wireSliders();
+    renderMap();
+  };
+
+  p.draw = function() {
+    breatheT++;
+
+    if (needClear) { p.background(0); needClear = false; }
+    if (needRespawn) {
+      particles = [];
+      for (let i = 0; i < CONFIG.numParticles; i++) particles.push(new Particle(p));
+      needRespawn = false;
+    }
+
+    let breathe = 0.5 + 0.5 * Math.sin((breatheT / CONFIG.breathePeriod) * Math.PI * 2);
+
+    p.fill(0, 0, 0, CONFIG.bgFade + breathe * 4);
+    p.noStroke();
+    p.rect(0, 0, canvasW, canvasH);
+
+    for (let pt of particles) { pt.update(breathe); pt.draw(breathe); }
+
+    // persistent white coastline separating void from land
+    if (CONFIG.boundaryGlow > 0 && shorePoints.length) {
+      let sx = canvasW / GRID_W, sy = canvasH / GRID_H;
+      let baseA = 60 * CONFIG.boundaryGlow * (0.7 + 0.3 * breathe);
+      for (let i = 0; i < shorePoints.length; i++) {
+        let X = shorePoints[i].x * sx, Y = shorePoints[i].y * sy;
+        p.stroke(255, 255, 255, baseA * 0.4);
+        p.strokeWeight(3.0);
+        p.point(X, Y);
+        p.stroke(255, 255, 255, baseA);
+        p.strokeWeight(1.2);
+        p.point(X, Y);
+      }
+    }
+
+    // vignette
+    p.noStroke();
+    for (let i = 20; i > 0; i--) {
+      let t = i / 20;
+      let a = t * t * 160 * (0.8 + 0.2 * breathe) / 20 * 2;
+      p.fill(0, 0, 0, a);
+      let padX = (1-t) * canvasW * 0.5, padY = (1-t) * canvasH * 0.5;
+      p.rect(0,0,padX,canvasH); p.rect(canvasW-padX,0,padX,canvasH);
+      p.rect(padX,0,canvasW-2*padX,padY); p.rect(padX,canvasH-padY,canvasW-2*padX,padY);
+    }
+  };
+
+  p.windowResized = function() {
+    const sz = computeCanvasSize();
+    canvasW = sz.w; canvasH = sz.h;
+    p.resizeCanvas(canvasW, canvasH);
+    needClear = true; needRespawn = true; needBlocksRedraw = true;
+  };
+
+  p.keyPressed = function() {
+    if (p.key==='s'||p.key==='S') saveSnapshot();
+    if (p.key==='c'||p.key==='C') clearCanvas();
+  };
+}, 'canvas-container');
+</script>
+</body>
+</html>

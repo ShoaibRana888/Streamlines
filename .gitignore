@@ -1,0 +1,10 @@
+# Large source data (raw GeoTIFFs) — not used by the site at runtime
+source_data/
+*.tif
+
+# Build/dev clutter
+*.bak
+*_preview.png
+verify*.png
+*.zip
+.DS_Store

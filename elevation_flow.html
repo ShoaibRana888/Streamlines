@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terrain Flow</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #030508;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Space Mono', 'Courier New', monospace;
+      color: rgba(160, 210, 255, 0.7);
+    }
+
+    /* ── CANVAS AREA ── */
+    #canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #canvas-container canvas {
+      display: block;
+    }
+
+    #corner-tl {
+      position: absolute;
+      top: 20px; left: 20px;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      line-height: 1.8;
+      text-transform: uppercase;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+    #corner-tr {
+      position: absolute;
+      top: 20px; right: 20px;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      line-height: 1.8;
+      text-transform: uppercase;
+      text-align: right;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+    #corner-br {
+      position: absolute;
+      bottom: 20px; right: 20px;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      opacity: 0.3;
+      pointer-events: none;
+    }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: 260px;
+      min-width: 260px;
+      background: rgba(5, 10, 20, 0.95);
+      border-left: 1px solid rgba(80, 140, 220, 0.12);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(80,140,220,0.2) transparent;
+    }
+
+    #sidebar::-webkit-scrollbar { width: 4px; }
+    #sidebar::-webkit-scrollbar-thumb { background: rgba(80,140,220,0.2); border-radius: 2px; }
+
+    .sidebar-header {
+      padding: 20px 20px 14px;
+      border-bottom: 1px solid rgba(80, 140, 220, 0.1);
+      font-size: 9px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      opacity: 0.5;
+    }
+
+    .section {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(80, 140, 220, 0.07);
+    }
+
+    .section-label {
+      font-size: 8px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      opacity: 0.4;
+      margin-bottom: 12px;
+    }
+
+    /* ── TERRAIN BUTTONS ── */
+    .terrain-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px solid rgba(80, 140, 220, 0.2);
+      color: rgba(140, 190, 255, 0.6);
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 9px 12px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .terrain-btn:hover {
+      background: rgba(80, 140, 220, 0.08);
+      border-color: rgba(80, 140, 220, 0.4);
+      color: rgba(180, 220, 255, 0.9);
+    }
+    .terrain-btn.active {
+      background: rgba(80, 140, 220, 0.15);
+      border-color: rgba(100, 180, 255, 0.6);
+      color: rgba(200, 230, 255, 1);
+    }
+    .terrain-btn .status {
+      font-size: 8px;
+      opacity: 0.5;
+    }
+    .terrain-btn.active .status { opacity: 0.8; color: #7df; }
+    .terrain-btn.missing .status { color: rgba(255,100,100,0.5); }
+
+    /* ── SLIDERS ── */
+    .ctrl-row {
+      margin-bottom: 14px;
+    }
+    .ctrl-row:last-child { margin-bottom: 0; }
+
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      opacity: 0.5;
+      margin-bottom: 6px;
+    }
+    .ctrl-label span { opacity: 1; color: rgba(140,200,255,0.8); }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 2px;
+      background: rgba(80,140,220,0.2);
+      outline: none;
+      border-radius: 1px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: rgba(100,180,255,0.8);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      background: rgba(180,230,255,1);
+    }
+
+    /* ── COLOR PALETTES ── */
+    .palette-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .palette-btn {
+      border: 1px solid rgba(80,140,220,0.15);
+      border-radius: 3px;
+      cursor: pointer;
+      padding: 7px 8px;
+      font-family: inherit;
+      font-size: 8px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: rgba(160,210,255,0.6);
+      background: transparent;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .palette-btn:hover {
+      border-color: rgba(100,180,255,0.4);
+      color: rgba(200,230,255,0.9);
+    }
+    .palette-btn.active {
+      border-color: rgba(100,180,255,0.7);
+      color: rgba(220,240,255,1);
+      background: rgba(80,140,220,0.12);
+    }
+
+    .palette-swatch {
+      display: flex;
+      gap: 2px;
+      margin-bottom: 5px;
+      justify-content: center;
+    }
+    .swatch-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+
+    /* ── ACTION BUTTONS ── */
+    .action-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px solid rgba(80,140,220,0.2);
+      color: rgba(140,190,255,0.6);
+      font-family: inherit;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 9px;
+      cursor: pointer;
+      margin-bottom: 6px;
+      transition: all 0.15s;
+    }
+    .action-btn:hover {
+      background: rgba(80,140,220,0.1);
+      border-color: rgba(100,180,255,0.5);
+      color: rgba(200,230,255,0.9);
+    }
+    .action-btn:last-child { margin-bottom: 0; }
+
+    /* loading overlay */
+    #loading {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: rgba(100,180,255,0.7);
+      pointer-events: none;
+    }
+    #loading.show { display: flex; }
+    /* ── WORLD MAP INSET ── */
+    #minimap-panel {
+      position: absolute; bottom: 20px; left: 20px;
+      background: rgba(4, 10, 20, 0.72);
+      border: 1px solid rgba(80, 140, 220, 0.28);
+      border-radius: 4px; padding: 8px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+      z-index: 5;
+    }
+    #minimap-label {
+      font-size: 8px; letter-spacing: 0.28em; text-transform: uppercase;
+      opacity: 0.55; margin-bottom: 6px; cursor: pointer; user-select: none;
+    }
+    #minimap-label:hover { opacity: 0.9; }
+    #minimap {
+      display: block; width: 240px; height: auto;
+      border: 1px solid rgba(80,140,220,0.18);
+    }
+    #minimap-panel.collapsed #minimap { display: none; }
+    #minimap-panel.collapsed { padding-bottom: 6px; }
+  </style>
+</head>
+<body>
+
+<!-- CANVAS -->
+<div id="canvas-wrap">
+  <div id="canvas-container" style="position:relative;">
+    <div id="loading">Loading terrain...</div>
+  </div>
+  <div id="corner-tl">
+    <div id="terrain-name">Terrain Flow</div>
+    <div id="terrain-coords" style="opacity:0.5;font-size:9px;"></div>
+  </div>
+  <div id="corner-tr">
+    <div id="elev-range">—</div>
+    <div style="opacity:0.4;font-size:9px;">SRTM GL1 · 30m</div>
+  </div>
+  <div id="corner-br">S — save · C — clear</div>
+
+  <div id="minimap-panel">
+    <div id="minimap-label">World Map · Elevation ▾</div>
+    <canvas id="minimap"></canvas>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="sidebar-header">Terrain Flow / Controls</div>
+
+  <!-- TERRAIN SWITCHER -->
+  <div class="section">
+    <div class="section-label">Terrain Dataset</div>
+    <div id="terrain-list"></div>
+  </div>
+
+  <!-- PARTICLES -->
+  <div class="section">
+    <div class="section-label">Particles</div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Count <span id="val-count">6000</span></div>
+      <input type="range" id="sl-count" min="500" max="15000" step="500" value="6000">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Speed <span id="val-speed">1.4</span></div>
+      <input type="range" id="sl-speed" min="0.3" max="4.0" step="0.1" value="1.4">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Trail Length <span id="val-trail">220</span></div>
+      <input type="range" id="sl-trail" min="40" max="600" step="10" value="220">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Trail Fade <span id="val-fade">18</span></div>
+      <input type="range" id="sl-fade" min="2" max="60" step="1" value="18">
+    </div>
+  </div>
+
+  <!-- FLOW -->
+  <div class="section">
+    <div class="section-label">Flow</div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Breathe Speed <span id="val-breathe">280</span></div>
+      <input type="range" id="sl-breathe" min="60" max="800" step="20" value="280">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Noise Chaos <span id="val-chaos">0.6</span></div>
+      <input type="range" id="sl-chaos" min="0" max="2.0" step="0.05" value="0.6">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Glow Layers <span id="val-glow">3</span></div>
+      <input type="range" id="sl-glow" min="1" max="6" step="1" value="3">
+    </div>
+  </div>
+
+  <!-- ELEVATION REVEAL -->
+  <div class="section">
+    <div class="section-label">Elevation Reveal</div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Rise Speed <span id="val-reveal-speed">0.0004</span></div>
+      <input type="range" id="sl-reveal-speed" min="0" max="0.003" step="0.0001" value="0.0004">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Level <span id="reveal-level">0%</span></div>
+      <input type="range" id="sl-reveal-level" min="0" max="1" step="0.01" value="0">
+    </div>
+    <div style="display:flex;gap:6px;margin-top:4px;">
+      <button class="action-btn" style="margin:0;flex:1" onclick="revealLevel=0;revealActive=true;needClear=true;needRespawn=true;">↺ Reset</button>
+      <button class="action-btn" style="margin:0;flex:1" onclick="revealActive=!revealActive;this.textContent=revealActive?'⏸ Pause':'▶ Play'">⏸ Pause</button>
+      <button class="action-btn" style="margin:0;flex:1" onclick="revealLevel=1.0;document.getElementById('reveal-level').textContent='100%'">Skip →</button>
+    </div>
+  </div>
+
+  <!-- COLOR PALETTE -->
+  <div class="section">
+    <div class="section-label">Color Palette</div>
+    <div class="palette-grid" id="palette-grid"></div>
+  </div>
+
+  <!-- BOUNDARY -->
+  <div class="section">
+    <div class="section-label">Coast / Boundary</div>
+    <div class="palette-grid" id="boundary-grid"></div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="section">
+    <div class="section-label">Actions</div>
+    <button class="action-btn" onclick="clearCanvas()">Clear Canvas</button>
+    <button class="action-btn" onclick="saveSnapshot()">Save PNG Snapshot</button>
+    <button class="action-btn" onclick="respawnParticles()">Respawn Particles</button>
+  </div>
+
+  <!-- VIDEO -->
+  <div class="section">
+    <div class="section-label">Video Export</div>
+    <button class="action-btn" id="btn-record-webm" onclick="toggleBrowserRecording()">⏺ Record WebM (45s)</button>
+    <div style="font-size:8px;opacity:0.35;letter-spacing:0.1em;margin:4px 0 10px;">Records canvas stream · auto-stops at 45s · key: R</div>
+    <button class="action-btn" id="btn-record-frames" onclick="startFrameExport()">🎞 Export PNG Frames</button>
+    <div style="font-size:8px;opacity:0.35;letter-spacing:0.1em;margin:4px 0 0;">Exports 1350 frames · then run:<br><span style="color:rgba(100,180,255,0.5)">ffmpeg -r 30 -i frame_%04d.png -c:v libx264 output.mp4</span></div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// TERRAIN REGISTRY — add new entries as you collect datasets
+// ═══════════════════════════════════════════════════════════
+const TERRAINS = [
+  { id: 'himalayas',  label: 'Himalaya',     file: 'himalayas.json',  coords: '27.5°N–29.5°N · 85°E–88°E',    elevRange: '336m–8748m',      aspect: 1,   gridW: 512, gridH: 512 },
+  { id: 'sahara',     label: 'Sahara',        file: 'sahara.json',     coords: '22°N–24°N · 25°E–28°E',         elevRange: '231m—1287m',               aspect: 1,   gridW: 512, gridH: 512 },
+  { id: 'grandcanyon',label: 'Grand Canyon',  file: 'grandcanyon.json',coords: '35.9°N–37°N · 113.5°W–111.5°W', elevRange: '144m—2816m',               aspect: 1,   gridW: 512, gridH: 512 },
+  { id: 'krabi',      label: 'Krabi Coast',   file: 'krabi.json',      coords: '7.5°N–9.5°N · 98.5°E–100.5°E',  elevRange: '-52m—1781m',               aspect: 1,   gridW: 512, gridH: 512 },
+  { id: 'iceland',    label: 'Iceland',       file: 'iceland.json',    coords: '63.5°N–65.5°N · 22°W–18°W',     elevRange: '-20m—573m',               aspect: 1,   gridW: 512, gridH: 512 },
+  { id: 'world',      label: 'World',         file: 'world.json',      coords: '90°S–90°N · 180°W–180°E',       elevRange: '−10898m–8271m',   aspect: 2,   gridW: 1024, gridH: 512, defaultPalette: 'ocean' },
+];
+
+// ═══════════════════════════════════════════════════════════
+// PALETTES
+// ═══════════════════════════════════════════════════════════
+const PALETTES = {
+  ice: {
+    label: 'Ice / Blue',
+    swatches: ['#dff0ff','#8cc8ff','#50a0f0','#2864c8','#1440a0','#b4e6ff'],
+    colors: [[220,240,255],[140,200,255],[80,160,240],[40,100,200],[20,60,160],[180,230,255]],
+  },
+  fire: {
+    label: 'Fire / Ember',
+    swatches: ['#fff0c0','#ffb040','#ff6010','#cc2000','#800010','#ffd080'],
+    colors: [[255,240,190],[255,176,64],[255,96,16],[204,32,0],[128,0,16],[255,208,128]],
+  },
+  aurora: {
+    label: 'Aurora',
+    swatches: ['#c0ffee','#40ffb0','#00c880','#006860','#003840','#80ffe0'],
+    colors: [[192,255,238],[64,255,176],[0,200,128],[0,104,96],[0,56,64],[128,255,224]],
+  },
+  dusk: {
+    label: 'Dusk',
+    swatches: ['#ffd0f0','#d060c0','#802090','#401060','#200830','#f090d8'],
+    colors: [[255,208,240],[208,96,192],[128,32,144],[64,16,96],[32,8,48],[240,144,216]],
+  },
+  sand: {
+    label: 'Desert',
+    swatches: ['#fff8e0','#f0cc80','#c89040','#906020','#503010','#ffe0a0'],
+    colors: [[255,248,224],[240,204,128],[200,144,64],[144,96,32],[80,48,16],[255,224,160]],
+  },
+  mono: {
+    label: 'Mono',
+    swatches: ['#ffffff','#c0c0c0','#888888','#505050','#202020','#e0e0e0'],
+    colors: [[255,255,255],[192,192,192],[136,136,136],[80,80,80],[32,32,32],[224,224,224]],
+  },
+  ocean: {
+    label: 'Ocean / Land',
+    swatches: ['#001840','#0060b0','#00a8c0','#00c8b4','#b4a050','#ffffff'],
+    colors: [
+      [0,   18,  64],   // deep trench
+      [0,   48, 120],   // deep ocean
+      [0,   96, 180],   // mid ocean
+      [0,  160, 200],   // shallow sea
+      [0,  200, 190],   // coast / shelf
+      [180, 160,  80],  // lowland
+      [80, 120,  40],   // hills
+      [255, 255, 255],  // peaks
+    ],
+  },
+  miami: {
+    label: 'Miami',
+    swatches: ['#E0E0E0','#F2BDC6','#4E9FD9','#89CDF0','#F0B96C','#F2D055','#96D8D9','#7670BA'],
+    colors: [[224,224,224],[242,189,198],[78,159,217],[137,205,240],[240,185,108],[242,208,85],[150,216,217],[118,112,186]],
+  },
+  seoul: {
+    label: 'Seoul',
+    swatches: ['#8093A6','#516D94','#343E4D','#D47985','#CC959C','#C7BFB3','#94798B','#102440'],
+    colors: [[128,147,166],[81,109,148],[52,62,77],[212,121,133],[204,149,156],[199,191,179],[148,121,139],[16,36,64]],
+  },
+  berlin: {
+    label: 'Berlin',
+    swatches: ['#384F66','#243E59','#E68627','#A62714','#751A1A','#1D2E45','#1F2445','#40232A'],
+    colors: [[56,79,102],[36,62,89],[230,134,39],[166,39,20],[117,26,26],[29,46,69],[31,36,69],[64,35,42]],
+  },
+  austin: {
+    label: 'Austin',
+    swatches: ['#1B73B3','#1C4580','#2E3F73','#DEA2A9','#459299','#A9C4BD','#F0C030','#E05B22'],
+    colors: [[27,115,179],[28,69,128],[46,63,115],[222,162,169],[69,146,153],[169,196,189],[240,192,48],[224,91,34]],
+  },
+  edinburgh: {
+    label: 'Edinburgh',
+    swatches: ['#F5F2EB','#F29991','#DE351B','#385766','#594A3A','#F0851A','#F7B819','#1F403A'],
+    colors: [[245,242,235],[242,153,145],[222,53,27],[56,87,102],[89,74,58],[240,133,26],[247,184,25],[31,64,58]],
+  },
+  seattle: {
+    label: 'Seattle',
+    swatches: ['#62879E','#46698C','#EBC26A','#F2B32C','#BABD9D','#888C70','#33402D','#1F2933'],
+    colors: [[98,135,158],[70,105,140],[235,194,106],[242,179,44],[186,189,157],[136,140,112],[51,64,45],[31,41,51]],
+  },
+  fidenza: {
+    label: 'Fidenza',
+    swatches: ['#DB4F54','#E67D32','#FCD265','#F7B1A1','#E0D7C5','#B8D9CE','#29A691','#315F8C'],
+    colors: [
+      [219,79,84],[209,42,47],[230,125,50],[252,210,101],[252,188,25],
+      [247,177,161],[224,215,197],[184,217,206],[41,166,145],[18,26,51],
+      [31,51,89],[49,95,140],[124,169,191],[84,62,46],[59,43,32],[38,28,21]
+    ],
+  },
+};
+
+// boundary color options
+const BOUNDARY_OPTIONS = [
+  { label: 'Amber',   color: [255, 180,  40] },
+  { label: 'Coral',   color: [255,  90,  80] },
+  { label: 'Mint',    color: [ 80, 255, 180] },
+  { label: 'Violet',  color: [180,  80, 255] },
+  { label: 'White',   color: [255, 255, 255] },
+  { label: 'Cyan',    color: [ 40, 220, 255] },
+];
+let BOUNDARY_COLOR = BOUNDARY_OPTIONS[0].color;
+let currentBoundaryIdx = 0;
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+let CONFIG = {
+  numParticles: 6000,
+  particleSpeed: 1.4,
+  particleLifeMax: 220,
+  bgFade: 18,
+  breathePeriod: 280,
+  noiseChaos: 0.6,
+  glowLayers: 3,
+  revealSpeed: 0.0004,   // how fast the water level rises (0 = off)
+};
+
+// elevation reveal — starts at 0 (deep ocean), rises to 1 (peaks)
+let revealLevel = 0.0;
+let revealActive = true;
+
+let currentPaletteKey = 'ice';
+let PALETTE = PALETTES.ice.colors;
+
+let terrain = null;
+let particles = [];
+let flowField = [];
+let GRID_W = 512;
+let GRID_H = 512;
+let breatheT = 0;
+let currentTerrainIdx = 0;
+let p5instance = null;
+let needRespawn = false;
+let needClear = false;
+let needResize = false;
+let pendingParticleCount = null;
+let canvasW = 0, canvasH = 0;
+
+// ═══════════════════════════════════════════════════════════
+// BUILD SIDEBAR UI
+// ═══════════════════════════════════════════════════════════
+function buildTerrainList() {
+  const el = document.getElementById('terrain-list');
+  el.innerHTML = '';
+  TERRAINS.forEach((t, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'terrain-btn' + (i === currentTerrainIdx ? ' active' : '');
+    btn.dataset.idx = i;
+    btn.innerHTML = `<span>${t.label}</span><span class="status" id="ts-${t.id}">checking…</span>`;
+    btn.addEventListener('click', () => switchTerrain(i));
+    el.appendChild(btn);
+    // check if file exists
+    fetch(t.file, { method: 'HEAD' })
+      .then(r => {
+        const s = document.getElementById('ts-' + t.id);
+        if (r.ok) { s.textContent = 'ready'; btn.classList.remove('missing'); }
+        else { s.textContent = 'missing'; btn.classList.add('missing'); }
+      })
+      .catch(() => {
+        const s = document.getElementById('ts-' + t.id);
+        if (s) { s.textContent = 'missing'; btn.classList.add('missing'); }
+      });
+  });
+}
+
+function buildPaletteGrid() {
+  const el = document.getElementById('palette-grid');
+  el.innerHTML = '';
+  Object.entries(PALETTES).forEach(([key, pal]) => {
+    const btn = document.createElement('button');
+    btn.className = 'palette-btn' + (key === currentPaletteKey ? ' active' : '');
+    btn.dataset.key = key;
+    const swatchHtml = pal.swatches.slice(0,6).map(c =>
+      `<div class="swatch-dot" style="background:${c}"></div>`).join('');
+    btn.innerHTML = `<div class="palette-swatch">${swatchHtml}</div>${pal.label}`;
+    btn.addEventListener('click', () => switchPalette(key));
+    el.appendChild(btn);
+  });
+}
+
+function buildBoundaryGrid() {
+  const el = document.getElementById('boundary-grid');
+  el.innerHTML = '';
+  BOUNDARY_OPTIONS.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'palette-btn' + (i === currentBoundaryIdx ? ' active' : '');
+    const hex = '#' + opt.color.map(v => v.toString(16).padStart(2,'0')).join('');
+    btn.innerHTML = `<div class="palette-swatch"><div class="swatch-dot" style="background:${hex};width:14px;height:14px;border-radius:50%;"></div></div>${opt.label}`;
+    btn.addEventListener('click', () => {
+      currentBoundaryIdx = i;
+      BOUNDARY_COLOR = opt.color;
+      document.querySelectorAll('#boundary-grid .palette-btn').forEach((b,j) => b.classList.toggle('active', j===i));
+    });
+    el.appendChild(btn);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// SLIDER WIRING
+// ═══════════════════════════════════════════════════════════
+function wireSliders() {
+  const sliders = [
+    { id: 'sl-count',   val: 'val-count',   key: 'numParticles',   parse: parseInt,   fmt: v => v.toLocaleString() },
+    { id: 'sl-speed',   val: 'val-speed',   key: 'particleSpeed',  parse: parseFloat, fmt: v => v.toFixed(1) },
+    { id: 'sl-trail',   val: 'val-trail',   key: 'particleLifeMax',parse: parseInt,   fmt: v => v },
+    { id: 'sl-fade',    val: 'val-fade',    key: 'bgFade',         parse: parseInt,   fmt: v => v },
+    { id: 'sl-breathe', val: 'val-breathe', key: 'breathePeriod',  parse: parseInt,   fmt: v => v },
+    { id: 'sl-chaos',   val: 'val-chaos',   key: 'noiseChaos',     parse: parseFloat, fmt: v => v.toFixed(2) },
+    { id: 'sl-glow',    val: 'val-glow',    key: 'glowLayers',     parse: parseInt,   fmt: v => v },
+    { id: 'sl-reveal-speed', val: 'val-reveal-speed', key: 'revealSpeed', parse: parseFloat, fmt: v => v.toFixed(4) },
+  ];
+
+  sliders.forEach(s => {
+    const el = document.getElementById(s.id);
+    const valEl = document.getElementById(s.val);
+    el.addEventListener('input', () => {
+      const v = s.parse(el.value);
+      valEl.textContent = s.fmt(v);
+      if (s.key === 'numParticles') {
+        pendingParticleCount = v;
+      } else {
+        CONFIG[s.key] = v;
+      }
+    });
+    el.addEventListener('change', () => {
+      if (s.key === 'numParticles' && pendingParticleCount !== null) {
+        CONFIG.numParticles = pendingParticleCount;
+        pendingParticleCount = null;
+        needRespawn = true;
+      }
+    });
+  });
+
+  // manual level scrub
+  const levelEl = document.getElementById('sl-reveal-level');
+  if (levelEl) {
+    levelEl.addEventListener('input', () => {
+      revealLevel = parseFloat(levelEl.value);
+      revealActive = false;
+      document.getElementById('reveal-level').textContent = (revealLevel * 100).toFixed(0) + '%';
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TERRAIN SWITCHING
+// ═══════════════════════════════════════════════════════════
+function switchTerrain(idx) {
+  currentTerrainIdx = idx;
+  const t = TERRAINS[idx];
+
+  // update active state
+  document.querySelectorAll('.terrain-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+
+  // update labels
+  document.getElementById('terrain-name').textContent = t.label;
+  document.getElementById('terrain-coords').textContent = t.coords;
+  document.getElementById('elev-range').textContent = t.elevRange;
+
+  // switch to default palette if terrain has one
+  if (t.defaultPalette) switchPalette(t.defaultPalette);
+
+  // show loading
+  document.getElementById('loading').classList.add('show');
+
+  fetch(t.file)
+    .then(r => { if (!r.ok) throw new Error('missing'); return r.json(); })
+    .then(data => {
+      terrain = data;
+      GRID_W = t.gridW || 512;
+      GRID_H = t.gridH || 512;
+      flowField = buildFlowField(terrain);
+      revealLevel = 0.0;
+      revealActive = true;
+      needResize = true;
+      needClear = true;
+      needRespawn = true;
+      document.getElementById('loading').classList.remove('show');
+    })
+    .catch(() => {
+      terrain = null;
+      document.getElementById('loading').classList.remove('show');
+      if (p5instance) {
+        GRID_W = 512; GRID_H = 512;
+        terrain = generateDemoTerrain(p5instance);
+        flowField = buildFlowField(terrain);
+        needResize = true;
+        needClear = true;
+        needRespawn = true;
+      }
+    });
+}
+
+function switchPalette(key) {
+  currentPaletteKey = key;
+  PALETTE = PALETTES[key].colors;
+  document.querySelectorAll('.palette-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.key === key);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// TERRAIN PROCESSING
+// ═══════════════════════════════════════════════════════════
+function generateDemoTerrain(p) {
+  let t = [];
+  for (let y = 0; y < GRID_H; y++) {
+    let row = [];
+    for (let x = 0; x < GRID_W; x++) {
+      let v  = p.noise(x*0.004, y*0.004) * 1.0;
+          v += p.noise(x*0.012, y*0.012) * 0.5;
+          v += p.noise(x*0.035, y*0.035) * 0.25;
+          v += p.noise(x*0.09,  y*0.09)  * 0.12;
+          v /= 1.87;
+      let dx = x/GRID_W - 0.5, dy = y/GRID_H - 0.5;
+      v = v * (1 - Math.sqrt(dx*dx+dy*dy)*0.5);
+      row.push(Math.max(0, Math.min(1, v)));
+    }
+    t.push(row);
+  }
+  return t;
+}
+
+function buildFlowField(t) {
+  const H = t.length, W = t[0].length;
+  // coastline threshold — world uses split normalization (0.45–0.5 = sea/land boundary)
+  // for regional terrains elev is 0–1 raw, no ocean so boundary detection off
+  const hasOcean = t[0][0] < 0.45 || t[Math.floor(H/2)][Math.floor(W/2)] < 0.45;
+  const COAST_LO = 0.44, COAST_HI = 0.52;
+
+  let ff = [];
+  for (let y = 0; y < H; y++) {
+    let row = [];
+    for (let x = 0; x < W; x++) {
+      let x0 = Math.max(0,x-1), x1 = Math.min(W-1,x+1);
+      let y0 = Math.max(0,y-1), y1 = Math.min(H-1,y+1);
+      let gx = t[y][x1] - t[y][x0];
+      let gy = t[y1][x] - t[y0][x];
+      const elev = t[y][x];
+
+      // coastline: check if any neighbour crosses the land/sea threshold
+      let isCoast = false;
+      if (hasOcean) {
+        const isLand = elev >= 0.5;
+        // sample 8 neighbours
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx===0&&dy===0) continue;
+            let nx = Math.max(0,Math.min(W-1,x+dx));
+            let ny = Math.max(0,Math.min(H-1,y+dy));
+            if ((t[ny][nx] >= 0.5) !== isLand) { isCoast = true; break; }
+          }
+          if (isCoast) break;
+        }
+      }
+      row.push({ gx, gy, elev, isCoast });
+    }
+    ff.push(row);
+  }
+  return ff;
+}
+
+// ═══════════════════════════════════════════════════════════
+// PARTICLE CLASS — update only, draw handled in batch
+// ═══════════════════════════════════════════════════════════
+class Particle {
+  constructor() { this.reset(true); }
+
+  reset(stagger) {
+    this.x  = Math.random() * canvasW;
+    this.y  = Math.random() * canvasH;
+    this.maxLife = CONFIG.particleLifeMax * (0.6 + Math.random() * 0.4);
+    this.life = stagger ? Math.random() * this.maxLife : 0;
+    this.px = this.x; this.py = this.y;
+    this.elev = 0.5;
+    this.isCoast = false;
+    // pre-baked noise offset so particles differ
+    this.nOff = Math.random() * 1000;
+  }
+
+  getCell(x, y) {
+    if (!flowField.length) return { gx:0, gy:0.1, elev:0.5, isCoast:false };
+    let tx = Math.max(0, Math.min(GRID_W-1, (x / canvasW * GRID_W) | 0));
+    let ty = Math.max(0, Math.min(GRID_H-1, (y / canvasH * GRID_H) | 0));
+    return flowField[ty][tx];
+  }
+
+  update(breathe, noiseTime) {
+    this.px = this.x; this.py = this.y;
+    const { gx, gy, elev, isCoast } = this.getCell(this.x, this.y);
+    // angle perpendicular to gradient
+    const angle = Math.atan2(gy, gx) + Math.PI * 0.5
+                + (simplerNoise(this.x * 0.003 + this.nOff, this.y * 0.003, noiseTime) - 0.5)
+                  * Math.PI * CONFIG.noiseChaos;
+    const spd = CONFIG.particleSpeed * (0.6 + Math.random() * 0.8) * (0.5 + 0.5 * breathe);
+    this.x += Math.cos(angle) * spd;
+    this.y += Math.sin(angle) * spd;
+    this.elev = elev;
+    this.isCoast = isCoast;
+    this.life++;
+    if (this.life > this.maxLife || this.x < 0 || this.x > canvasW || this.y < 0 || this.y > canvasH) {
+      this.reset(false);
+    }
+  }
+}
+
+// simple fast noise substitute (LCG-based, no library needed)
+function simplerNoise(x, y, t) {
+  // cheap but smooth enough — value noise via sin
+  return (Math.sin(x * 127.1 + y * 311.7 + t * 74.3) * 0.5 + 0.5 +
+          Math.sin(x * 269.5 + y * 183.3 + t * 37.1) * 0.25 + 0.125) / 0.75 * 0.5;
+}
+
+// ═══════════════════════════════════════════════════════════
+// ACTION HELPERS
+// ═══════════════════════════════════════════════════════════
+function clearCanvas()      { needClear = true; }
+function respawnParticles() { needRespawn = true; }
+function saveSnapshot() {
+  const cnv = document.querySelector('#canvas-container canvas');
+  if (!cnv) return;
+  const a = document.createElement('a');
+  a.download = 'terrain_flow_' + Date.now() + '.png';
+  a.href = cnv.toDataURL('image/png');
+  a.click();
+}
+
+// ═══════════════════════════════════════════════════════════
+// VIDEO RECORDING
+// ═══════════════════════════════════════════════════════════
+let mediaRecorder = null;
+let recordedChunks = [];
+let isRecording = false;
+let recordBtn = null;
+let frameExportMode = false;
+let frameExportFrames = [];
+let frameExportCount = 0;
+const FRAME_EXPORT_TOTAL = 30 * 45; // 45s @ 30fps
+
+function startBrowserRecording() {
+  const cnv = document.querySelector('#canvas-container canvas');
+  if (!cnv) return;
+  const stream = cnv.captureStream(30);
+  recordedChunks = [];
+  mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 8_000_000 });
+  mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'terrain_flow_' + Date.now() + '.webm';
+    a.click();
+    updateRecordBtn();
+  };
+  mediaRecorder.start();
+  isRecording = true;
+  updateRecordBtn();
+  // auto-stop after 45s
+  setTimeout(() => { if (isRecording) stopBrowserRecording(); }, 45000);
+}
+
+function stopBrowserRecording() {
+  if (mediaRecorder && isRecording) {
+    mediaRecorder.stop();
+    isRecording = false;
+    updateRecordBtn();
+  }
+}
+
+function toggleBrowserRecording() {
+  if (isRecording) stopBrowserRecording();
+  else startBrowserRecording();
+}
+
+function startFrameExport() {
+  frameExportMode = true;
+  frameExportFrames = [];
+  frameExportCount = 0;
+  updateRecordBtn();
+}
+
+function updateRecordBtn() {
+  const b1 = document.getElementById('btn-record-webm');
+  const b2 = document.getElementById('btn-record-frames');
+  if (b1) {
+    b1.textContent = isRecording ? '⏹ Stop (saves .webm)' : '⏺ Record WebM (45s)';
+    b1.style.borderColor = isRecording ? 'rgba(255,80,80,0.7)' : '';
+    b1.style.color = isRecording ? 'rgba(255,120,120,0.9)' : '';
+  }
+  if (b2) {
+    b2.textContent = frameExportMode
+      ? `Exporting ${frameExportCount}/${FRAME_EXPORT_TOTAL} frames…`
+      : '🎞 Export PNG Frames';
+    b2.style.borderColor = frameExportMode ? 'rgba(255,200,80,0.7)' : '';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// MAIN RENDER LOOP — pure Canvas 2D, no P5 draw overhead
+// ═══════════════════════════════════════════════════════════
+new p5(function(p) {
+  p5instance = p;
+  let ctx = null;       // raw Canvas 2D context
+  let lastTime = 0;
+  const TARGET_FPS = 30;
+  const FRAME_MS  = 1000 / TARGET_FPS;
+  let noiseTime = 0;
+
+  p.preload = function() {
+    const t = TERRAINS[0];
+    p.loadJSON(t.file,
+      data => {
+        terrain = data;
+        GRID_W = t.gridW || 512;
+        GRID_H = t.gridH || 512;
+        document.getElementById('terrain-name').textContent = t.label;
+        document.getElementById('terrain-coords').textContent = t.coords;
+        document.getElementById('elev-range').textContent = t.elevRange;
+      },
+      () => { terrain = null; }
+    );
+  };
+
+  function computeCanvasSize() {
+    const t = TERRAINS[currentTerrainIdx];
+    const aspect = t.aspect || 1;
+    const availW = window.innerWidth - 260;
+    const availH = window.innerHeight;
+    let w, h;
+    if (availW / availH > aspect) { h = availH * 0.95; w = h * aspect; }
+    else                          { w = availW * 0.95; h = w / aspect; }
+    return { w: Math.floor(w), h: Math.floor(h) };
+  }
+
+  p.setup = function() {
+    const sz = computeCanvasSize();
+    canvasW = sz.w; canvasH = sz.h;
+    const cnv = p.createCanvas(canvasW, canvasH);
+    cnv.parent('canvas-container');
+    ctx = cnv.elt.getContext('2d');
+    p.noLoop(); // we drive the loop ourselves for fps control
+
+    if (!terrain) terrain = generateDemoTerrain(p);
+    flowField = buildFlowField(terrain);
+
+    particles = [];
+    for (let i = 0; i < CONFIG.numParticles; i++) particles.push(new Particle());
+
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    buildTerrainList();
+    buildPaletteGrid();
+    buildBoundaryGrid();
+    wireSliders();
+
+    // kick off our own RAF loop
+    requestAnimationFrame(rafLoop);
+  };
+
+  function rafLoop(timestamp) {
+    requestAnimationFrame(rafLoop);
+    const dt = timestamp - lastTime;
+    if (dt < FRAME_MS) return;       // skip frame — maintain 30fps cap
+    lastTime = timestamp - (dt % FRAME_MS);
+    drawFrame();
+  }
+
+  function drawFrame() {
+    breatheT++;
+    noiseTime += 0.005;
+
+    // deferred state changes
+    if (needResize) {
+      const sz = computeCanvasSize();
+      canvasW = sz.w; canvasH = sz.h;
+      p.resizeCanvas(canvasW, canvasH);
+      ctx = document.querySelector('#canvas-container canvas').getContext('2d');
+      needResize = false;
+    }
+    if (needClear) { ctx.fillStyle='#000'; ctx.fillRect(0,0,canvasW,canvasH); needClear=false; }
+    if (needRespawn) {
+      particles = [];
+      for (let i = 0; i < CONFIG.numParticles; i++) particles.push(new Particle());
+      needRespawn = false;
+    }
+
+    const breathe = 0.5 + 0.5 * Math.sin((breatheT / CONFIG.breathePeriod) * Math.PI * 2);
+
+    // ── elevation reveal: slowly rise from 0 → 1 ──
+    if (revealActive && revealLevel < 1.0) {
+      revealLevel = Math.min(1.0, revealLevel + CONFIG.revealSpeed);
+      // update the sidebar indicator
+      const el = document.getElementById('reveal-level');
+      if (el) el.textContent = (revealLevel * 100).toFixed(0) + '%';
+    }
+
+    // ── background fade ──
+    ctx.fillStyle = `rgba(0,0,0,${(CONFIG.bgFade + breathe * 4) / 255})`;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // ── update all particles ──
+    for (const pt of particles) pt.update(breathe, noiseTime);
+
+    // ── BATCH DRAW — fix: one beginPath per (color × glow-layer), no strokeStyle inside path ──
+    const glowLayers = CONFIG.glowLayers;
+
+    // group particles by color key
+    const buckets = new Map();
+    for (const pt of particles) {
+      // elevation reveal: hide particles above current water level
+      // at the surface band (±0.03) make them extra bright
+      const aboveReveal = pt.elev > revealLevel + 0.03;
+      if (aboveReveal) continue;
+
+      const lifeRatio = pt.life / pt.maxLife;
+      let alpha = Math.sin(lifeRatio * Math.PI) * (0.5 + 0.5 * breathe);
+
+      // surface band glow — particles just breaking the surface shimmer
+      const atSurface = Math.abs(pt.elev - revealLevel) < 0.04;
+      if (atSurface) alpha = Math.min(1, alpha * 2.2);
+
+      if (alpha < 0.008) continue;
+
+      let key, r, g, b;
+      if (pt.isCoast) {
+        key = 'coast';
+        [r,g,b] = BOUNDARY_COLOR;
+        alpha = Math.min(1, alpha * 1.4);
+      } else {
+        const ci = Math.max(0, Math.min(PALETTE.length-1, (pt.elev * (PALETTE.length-1)) | 0));
+        key = ci;
+        [r,g,b] = PALETTE[ci];
+      }
+
+      // quantise alpha to 8 levels to allow better batching
+      const aQ = Math.round(alpha * 8) / 8;
+      const bKey = `${key}_${aQ}`;
+      if (!buckets.has(bKey)) buckets.set(bKey, { r, g, b, alpha: aQ, pts: [], coast: pt.isCoast });
+      buckets.get(bKey).pts.push(pt);
+    }
+
+    // draw — one beginPath+stroke per (bucket × glow layer)
+    for (const [, bucket] of buckets) {
+      const { r, g, b, alpha, pts, coast } = bucket;
+      for (let gl = glowLayers; gl >= 1; gl--) {
+        const sw    = coast ? gl * 1.6 : gl * 1.0;
+        const aScale = ((glowLayers - gl + 1) / glowLayers) * 0.75 * (coast ? 1.3 : 1.0);
+        const a     = Math.min(1, alpha * aScale);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
+        ctx.lineWidth   = sw;
+        ctx.beginPath();
+        for (const pt of pts) {
+          ctx.moveTo(pt.px, pt.py);
+          ctx.lineTo(pt.x,  pt.y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // ── vignette — single radial gradient ──
+    const vig = ctx.createRadialGradient(
+      canvasW/2, canvasH/2, Math.min(canvasW,canvasH)*0.3,
+      canvasW/2, canvasH/2, Math.max(canvasW,canvasH)*0.75
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, `rgba(0,0,0,${0.55 + 0.1 * breathe})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // ── frame export ──
+    if (frameExportMode) {
+      frameExportCount++;
+      if (frameExportCount >= FRAME_EXPORT_TOTAL) {
+        frameExportMode = false;
+        updateRecordBtn();
+        alert(`Done! ${FRAME_EXPORT_TOTAL} frames exported.\n\nStitch with:\nffmpeg -r 30 -i frame_%04d.png -c:v libx264 -pix_fmt yuv420p output.mp4`);
+      } else {
+        const cnv = document.querySelector('#canvas-container canvas');
+        cnv.toBlob(blob => {
+          const a = document.createElement('a');
+          a.download = `frame_${String(frameExportCount).padStart(4,'0')}.png`;
+          a.href = URL.createObjectURL(blob);
+          a.click();
+        }, 'image/png');
+      }
+    }
+  }
+
+  p.keyPressed = function() {
+    if (p.key==='s'||p.key==='S') saveSnapshot();
+    if (p.key==='c'||p.key==='C') clearCanvas();
+    if (p.key==='r'||p.key==='R') toggleBrowserRecording();
+  };
+
+}, 'canvas-container');
+</script>
+
+<script>
+// ── World map inset: live topographic view of the loaded terrain ──
+// Self-contained; reads the shared globals (terrain, PALETTE) without
+// touching the main sketch. Re-renders whenever terrain or palette changes.
+(function () {
+  const panel = document.getElementById('minimap-panel');
+  const cv = document.getElementById('minimap');
+  const label = document.getElementById('minimap-label');
+  if (!panel || !cv) return;
+  let lastTerrain = null, lastPalette = null;
+
+  function render() {
+    if (typeof terrain === 'undefined' || !terrain || !terrain.length) return;
+    const gw = terrain[0].length, gh = terrain.length;
+    const mw = 240, mh = Math.max(1, Math.round(mw * gh / gw));
+    cv.width = mw; cv.height = mh;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(mw, mh);
+    const pal = (typeof PALETTE !== 'undefined' && PALETTE) ? PALETTE : [[0,0,0],[255,255,255]];
+    for (let y = 0; y < mh; y++) {
+      for (let x = 0; x < mw; x++) {
+        const gx = Math.min(gw - 1, Math.floor(x / mw * gw));
+        const gy = Math.min(gh - 1, Math.floor(y / mh * gh));
+        let e = terrain[gy][gx]; if (e < 0) e = 0; else if (e > 1) e = 1;
+        const ci = Math.max(0, Math.min(pal.length - 1, Math.floor(e * (pal.length - 1))));
+        const c = pal[ci];
+        const idx = (y * mw + x) * 4;
+        img.data[idx] = c[0]; img.data[idx+1] = c[1]; img.data[idx+2] = c[2]; img.data[idx+3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function tick() {
+    try {
+      if (typeof terrain !== 'undefined' && terrain &&
+          (terrain !== lastTerrain || (typeof PALETTE !== 'undefined' && PALETTE !== lastPalette))) {
+        lastTerrain = terrain;
+        lastPalette = (typeof PALETTE !== 'undefined') ? PALETTE : null;
+        render();
+      }
+    } catch (e) {}
+    requestAnimationFrame(tick);
+  }
+
+  if (label) {
+    label.addEventListener('click', () => {
+      panel.classList.toggle('collapsed');
+      const on = !panel.classList.contains('collapsed');
+      label.textContent = 'World Map · Elevation ' + (on ? '▾' : '▸');
+    });
+  }
+  tick();
+})();
+</script>
+</body>
+</html>

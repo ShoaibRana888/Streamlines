@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Elsewhere — Globe</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --dark:       #141413;
+      --light:      #faf9f5;
+      --mid-gray:   #b0aea5;
+      --light-gray: #e8e6dc;
+      --orange:     #d97757;
+      --blue:       #6a9bcc;
+      --green:      #788c5d;
+      --body-bg-start: #faf9f5;
+      --body-bg-end:   #f0ede4;
+      --sidebar-bg:    rgba(255,255,255,0.96);
+      --sidebar-shadow:0 10px 30px rgba(20,20,19,0.10);
+    }
+    [data-theme="dark"] {
+      --dark:       #e8e5dc;
+      --light:      #1c1b18;
+      --mid-gray:   #6a6860;
+      --light-gray: #2c2b27;
+      --body-bg-start: #141413;
+      --body-bg-end:   #1a1916;
+      --sidebar-bg:    rgba(24,23,20,0.97);
+      --sidebar-shadow:0 10px 30px rgba(0,0,0,0.40);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, var(--body-bg-start) 0%, var(--body-bg-end) 100%);
+      min-height: 100vh;
+      color: var(--dark);
+      transition: background 0.3s, color 0.3s;
+    }
+    .container {
+      display: flex;
+      min-height: 100vh;
+      padding: 20px;
+      gap: 20px;
+      align-items: flex-start;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 272px; flex-shrink: 0;
+      background: var(--sidebar-bg);
+      backdrop-filter: blur(10px);
+      padding: 22px; border-radius: 12px;
+      box-shadow: var(--sidebar-shadow);
+      overflow-y: auto;
+      max-height: calc(100vh - 40px);
+      position: sticky; top: 20px;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .sidebar-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 5px; }
+    .sidebar h1 { font-family: 'Lora', serif; font-size: 18px; font-weight: 500; color: var(--dark); line-height: 1.2; }
+    .sidebar h1 span { display: block; font-size: 11px; font-family: 'Poppins', sans-serif; color: var(--mid-gray); font-weight: 400; margin-top: 1px; }
+    .dark-toggle {
+      background: none; border: 1px solid var(--light-gray); border-radius: 6px;
+      width: 28px; height: 28px; cursor: pointer; font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-left: 8px; color: var(--dark);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dark-toggle:hover { border-color: var(--orange); background: rgba(217,119,87,0.1); }
+    .subtitle { color: var(--mid-gray); font-size: 11px; margin-bottom: 22px; line-height: 1.55; }
+
+    .control-section { margin-bottom: 22px; }
+    .control-section h3 {
+      font-size: 12px; font-weight: 600; color: var(--dark);
+      margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .control-section h3::before { content: '•'; color: var(--orange); }
+
+    .seed-input {
+      width: 100%; background: var(--light); padding: 9px 12px;
+      border-radius: 7px; font-family: 'Courier New', monospace; font-size: 13px;
+      margin-bottom: 9px; border: 1px solid var(--light-gray);
+      text-align: center; color: var(--dark);
+      transition: background 0.3s, border-color 0.15s, color 0.3s;
+    }
+    .seed-input:focus { outline: none; border-color: var(--orange); }
+    .seed-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+
+    .control-group { margin-bottom: 14px; }
+    .control-group label { display: block; font-size: 11px; font-weight: 500; color: var(--dark); margin-bottom: 5px; }
+    .slider-container { display: flex; align-items: center; gap: 9px; }
+    .slider-container input[type="range"] {
+      flex: 1; height: 3px; background: var(--light-gray);
+      border-radius: 2px; outline: none; -webkit-appearance: none;
+    }
+    .slider-container input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 13px; height: 13px;
+      background: var(--orange); border-radius: 50%; cursor: pointer; transition: transform 0.15s;
+    }
+    .slider-container input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    .slider-container input[type="range"]::-moz-range-thumb {
+      width: 13px; height: 13px; background: var(--orange);
+      border-radius: 50%; border: none; cursor: pointer;
+    }
+    .value-display { font-family: 'Courier New', monospace; font-size: 11px; color: var(--mid-gray); min-width: 38px; text-align: right; }
+    [data-theme="dark"] .slider-container input[type="range"] { background: var(--light-gray); }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .toggle-row label { font-size: 11px; font-weight: 500; color: var(--dark); margin: 0; display: flex; align-items: center; gap: 6px; }
+    .city-count {
+      background: var(--light-gray); color: var(--mid-gray);
+      border-radius: 8px; padding: 1px 7px;
+      font-size: 9px; font-family: 'Courier New', monospace; font-weight: 700; letter-spacing: 0.03em;
+    }
+    .toggle-pill {
+      background: var(--light-gray); color: var(--mid-gray); border: none;
+      border-radius: 10px; padding: 3px 11px; font-size: 10px;
+      font-family: 'Poppins', sans-serif; font-weight: 500; cursor: pointer; transition: all 0.15s; flex-shrink: 0;
+    }
+    .toggle-pill.on { background: var(--orange); color: white; }
+
+    .palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .palette-btn {
+      border: 1px solid var(--light-gray); border-radius: 7px; cursor: pointer;
+      padding: 5px 5px 4px; font-family: 'Poppins', sans-serif; font-size: 10px;
+      color: var(--mid-gray); background: transparent; transition: all 0.14s; text-align: center;
+    }
+    .palette-btn:hover { border-color: var(--orange); color: var(--dark); }
+    .palette-btn.active { border-color: var(--orange); color: var(--dark); background: rgba(217,119,87,0.07); }
+    .palette-swatch { display: flex; gap: 2px; margin-bottom: 3px; justify-content: center; }
+    .swatch-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    .seed-samples { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .seed-sample-btn {
+      border: 1px solid var(--light-gray); border-radius: 7px; cursor: pointer;
+      padding: 7px 8px 6px; background: transparent; transition: all 0.14s;
+      text-align: left; font-family: 'Poppins', sans-serif; display: flex; flex-direction: column; gap: 1px;
+    }
+    .seed-sample-btn:hover { border-color: var(--orange); background: rgba(217,119,87,0.07); }
+    .seed-sample-btn.active { border-color: var(--orange); background: rgba(217,119,87,0.13); }
+    .seed-num { font-family: 'Courier New', monospace; font-size: 11px; font-weight: 700; color: var(--dark); }
+    .seed-lbl { font-size: 9px; color: var(--mid-gray); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .button {
+      background: var(--orange); color: white; border: none; padding: 8px 12px;
+      border-radius: 6px; font-size: 11px; font-weight: 500; cursor: pointer;
+      transition: all 0.15s; width: 100%; margin-bottom: 5px; font-family: 'Poppins', sans-serif;
+    }
+    .button:hover { background: #c86641; transform: translateY(-1px); }
+    .button:active { transform: translateY(0); }
+    .button.secondary { background: var(--blue); }
+    .button.secondary:hover { background: #5a8bb8; }
+    .button.tertiary { background: var(--green); }
+    .button.tertiary:hover { background: #6b7b52; }
+    .button-row { display: flex; gap: 6px; }
+    .button-row .button { flex: 1; }
+
+    /* Globe area */
+    .canvas-area { flex: 1; min-width: 0; min-height: 0; }
+    #three-container {
+      width: 100%; height: calc(100vh - 40px);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+      cursor: grab;
+    }
+    #three-container:active { cursor: grabbing; }
+    #three-container canvas { display: block; width: 100% !important; height: 100% !important; }
+
+    @media (max-width: 780px) {
+      .container { flex-direction: column; }
+      .sidebar { width: 100%; position: static; max-height: none; }
+      #three-container { height: 60vw; min-height: 280px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>Elsewhere<span>Globe Edition</span></h1>
+      <button class="dark-toggle" id="dark-toggle" onclick="toggleDarkMode()" title="Toggle dark mode">☀</button>
+    </div>
+    <div class="subtitle">
+      The same world, seen from outside. Drag to explore. Scroll to zoom.
+    </div>
+
+    <!-- SEED -->
+    <div class="control-section">
+      <h3>Seed</h3>
+      <input type="number" id="seed-input" class="seed-input" value="12345" onchange="updateSeed()">
+      <div class="seed-controls">
+        <button class="button secondary" onclick="previousSeed()">← Prev</button>
+        <button class="button secondary" onclick="nextSeed()">Next →</button>
+      </div>
+      <button class="button tertiary" onclick="randomSeedAndUpdate()">↻ Random</button>
+    </div>
+
+    <!-- FEATURED SEEDS -->
+    <div class="control-section">
+      <h3>Featured Seeds</h3>
+      <div class="seed-samples" id="seed-samples"></div>
+    </div>
+
+    <!-- PARAMETERS -->
+    <div class="control-section">
+      <h3>Parameters</h3>
+      <div class="control-group">
+        <label>Particles</label>
+        <div class="slider-container">
+          <input type="range" id="sl-particles" min="1000" max="12000" step="500" value="6000"
+            oninput="updateParam('numParticles', +this.value, 'val-particles', v=>Math.round(v).toLocaleString(), true)">
+          <span class="value-display" id="val-particles">6,000</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Flow Speed</label>
+        <div class="slider-container">
+          <input type="range" id="sl-speed" min="0.4" max="4.0" step="0.1" value="1.5"
+            oninput="updateParam('flowSpeed', +this.value, 'val-speed', v=>v.toFixed(1))">
+          <span class="value-display" id="val-speed">1.5</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Chaos</label>
+        <div class="slider-container">
+          <input type="range" id="sl-chaos" min="0" max="2.0" step="0.05" value="0.65"
+            oninput="updateParam('chaos', +this.value, 'val-chaos', v=>v.toFixed(2))">
+          <span class="value-display" id="val-chaos">0.65</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Trail Fade</label>
+        <div class="slider-container">
+          <input type="range" id="sl-fade" min="3" max="55" step="1" value="12"
+            oninput="updateParam('trailFade', +this.value, 'val-fade', v=>v)">
+          <span class="value-display" id="val-fade">12</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Cities</label>
+        <div class="slider-container">
+          <input type="range" id="sl-cities" min="3" max="150" step="1" value="18"
+            oninput="updateParam('cityCount', +this.value, 'val-cities', v=>v, true)">
+          <span class="value-display" id="val-cities">18</span>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <label>City Markers <span class="city-count" id="city-count">0</span></label>
+        <button class="toggle-pill" id="city-toggle" onclick="toggleCityMarkers()">Off</button>
+      </div>
+    </div>
+
+    <!-- GLOBE CONTROLS -->
+    <div class="control-section">
+      <h3>Globe</h3>
+      <div class="toggle-row">
+        <label>Auto-rotate</label>
+        <button class="toggle-pill on" id="rotate-toggle" onclick="toggleAutoRotate()">On</button>
+      </div>
+      <div class="control-group">
+        <label>Rotation Speed</label>
+        <div class="slider-container">
+          <input type="range" id="sl-rotspeed" min="0.1" max="3.0" step="0.1" value="1.0"
+            oninput="updateParam('rotateSpeed', +this.value, 'val-rotspeed', v=>v.toFixed(1))">
+          <span class="value-display" id="val-rotspeed">1.0</span>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <label>Atmosphere</label>
+        <button class="toggle-pill on" id="atmos-toggle" onclick="toggleAtmosphere()">On</button>
+      </div>
+      <div class="toggle-row">
+        <label>Stars</label>
+        <button class="toggle-pill on" id="stars-toggle" onclick="toggleStars()">On</button>
+      </div>
+    </div>
+
+    <!-- PALETTE -->
+    <div class="control-section">
+      <h3>Palette</h3>
+      <div class="palette-grid" id="palette-grid"></div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="control-section">
+      <h3>Actions</h3>
+      <div class="button-row">
+        <button class="button" onclick="saveSnapshot()">↓ Save PNG</button>
+        <button class="button secondary" onclick="softReset()">↺ Refresh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GLOBE ── -->
+  <div class="canvas-area">
+    <div id="three-container"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// PALETTES
+// ═══════════════════════════════════════════════════════════════
+const PALETTES = {
+  fidenza:   { label:'Fidenza',   swatches:['#DB4F54','#E67D32','#FCD265','#B8D9CE','#29A691','#315F8C'], colors:[[219,79,84],[230,125,50],[252,210,101],[247,177,161],[184,217,206],[41,166,145],[18,26,51],[49,95,140],[124,169,191]] },
+  ocean:     { label:'Ocean',     swatches:['#001840','#0060b0','#00a8c0','#00c8b4','#b4a050','#fff'],    colors:[[0,18,64],[0,48,120],[0,96,180],[0,160,200],[0,200,190],[180,160,80],[255,255,255]] },
+  miami:     { label:'Miami',     swatches:['#E0E0E0','#F2BDC6','#4E9FD9','#89CDF0','#F0B96C','#7670BA'],colors:[[224,224,224],[242,189,198],[78,159,217],[137,205,240],[240,185,108],[242,208,85],[118,112,186]] },
+  seoul:     { label:'Seoul',     swatches:['#8093A6','#516D94','#343E4D','#D47985','#C7BFB3','#102440'], colors:[[128,147,166],[81,109,148],[52,62,77],[212,121,133],[199,191,179],[16,36,64]] },
+  berlin:    { label:'Berlin',    swatches:['#384F66','#E68627','#A62714','#751A1A','#1D2E45','#40232A'], colors:[[56,79,102],[36,62,89],[230,134,39],[166,39,20],[117,26,26],[29,46,69],[64,35,42]] },
+  edinburgh: { label:'Edinburgh', swatches:['#F5F2EB','#DE351B','#385766','#F0851A','#F7B819','#1F403A'],colors:[[245,242,235],[222,53,27],[56,87,102],[240,133,26],[247,184,25],[31,64,58]] },
+  seattle:   { label:'Seattle',   swatches:['#62879E','#EBC26A','#BABD9D','#33402D','#1F2933','#D9CFBA'],colors:[[98,135,158],[235,194,106],[186,189,157],[51,64,45],[31,41,51],[217,207,186]] },
+  austin:    { label:'Austin',    swatches:['#1B73B3','#DEA2A9','#459299','#F0C030','#E05B22','#EBB4A0'],colors:[[27,115,179],[46,63,115],[222,162,169],[69,146,153],[240,192,48],[224,91,34]] },
+};
+let PALETTE = PALETTES.fidenza.colors;
+
+// ═══════════════════════════════════════════════════════════════
+// SEEDED PERLIN NOISE (pure JS — no p5 dependency)
+// ═══════════════════════════════════════════════════════════════
+function buildNoiseFunc(seed) {
+  let st = (seed >>> 0) || 1;
+  function rng() { st ^= st<<13; st ^= st>>17; st ^= st<<5; return (st>>>0)/0xFFFFFFFF; }
+  const base = [...Array(256)].map((_,i)=>i);
+  for (let i=255;i>0;i--){ const j=(rng()*(i+1))|0; [base[i],base[j]]=[base[j],base[i]]; }
+  const P = new Uint8Array(512);
+  for (let i=0;i<512;i++) P[i]=base[i&255];
+  function fade(t){return t*t*t*(t*(t*6-15)+10);}
+  function lerp(a,b,t){return a+t*(b-a);}
+  function grad(h,x,y){ switch(h&3){case 0:return x+y;case 1:return -x+y;case 2:return x-y;default:return -x-y;} }
+  return function(x,y){
+    const X=Math.floor(x)&255, Y=Math.floor(y)&255;
+    x-=Math.floor(x); y-=Math.floor(y);
+    const u=fade(x),v=fade(y), A=P[X]+Y, B=P[X+1]+Y;
+    return lerp(lerp(grad(P[A],x,y),grad(P[B],x-1,y),u),lerp(grad(P[A+1],x,y-1),grad(P[B+1],x-1,y-1),u),v)*0.5+0.5;
+  };
+}
+let noiseFunc = buildNoiseFunc(12345);
+
+// ═══════════════════════════════════════════════════════════════
+// PARAMS
+// ═══════════════════════════════════════════════════════════════
+const SAMPLE_SEEDS = [
+  { seed: 42,     label: 'Classic'    },
+  { seed: 404,    label: 'Lost'       },
+  { seed: 777,    label: 'Trident'    },
+  { seed: 1729,   label: 'Taxicab'    },
+  { seed: 2026,   label: 'Present'    },
+  { seed: 3141,   label: 'Islands'    },
+  { seed: 6174,   label: 'Kaprekar'   },
+  { seed: 8128,   label: 'Perfect'    },
+  { seed: 9999,   label: 'Polar'      },
+  { seed: 11235,  label: 'Fibonacci'  },
+  { seed: 13579,  label: 'Corridors'  },
+  { seed: 19841,  label: 'Orwell'     },
+  { seed: 31337,  label: 'Leet'       },
+  { seed: 54321,  label: 'Cinematic'  },
+  { seed: 65536,  label: 'Binary'     },
+  { seed: 88888,  label: 'Mirror'     },
+  { seed: 99991,  label: 'Prime'      },
+  { seed: 161803, label: 'Golden'     },
+  { seed: 246810, label: 'Diffuse'    },
+  { seed: 271828, label: 'Coastal'    },
+];
+
+let params = {
+  seed:12345, numParticles:6000, flowSpeed:1.5, chaos:0.65, trailFade:12,
+  cityCount:18, showCityMarkers:false, autoRotate:true, rotateSpeed:1.0,
+  paletteKey:'fidenza',
+};
+let needRegen = false;
+
+// ═══════════════════════════════════════════════════════════════
+// WORLD DIMENSIONS
+// ═══════════════════════════════════════════════════════════════
+const EQ_W = 2048, EQ_H = 1024;    // equirectangular texture canvas
+const FF_W = 200,  FF_H = 100;     // flow field grid
+const SIGMA2     = 380;
+const LAND_THRESH = 0.50;
+
+let flowField = null, cities = [], spawnTable = [], spawnIdx = 0, particles = [];
+let breatheT = 0;
+
+// ═══════════════════════════════════════════════════════════════
+// OFFSCREEN CANVAS (particle trail rendering)
+// ═══════════════════════════════════════════════════════════════
+const offCanvas = document.createElement('canvas');
+offCanvas.width = EQ_W; offCanvas.height = EQ_H;
+const offCtx = offCanvas.getContext('2d');
+offCtx.fillStyle = '#04060a';
+offCtx.fillRect(0, 0, EQ_W, EQ_H);
+
+// ═══════════════════════════════════════════════════════════════
+// THREE.JS SETUP
+// ═══════════════════════════════════════════════════════════════
+const container = document.getElementById('three-container');
+const renderer  = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.setClearColor(0x02040c);
+container.appendChild(renderer.domElement);
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 500);
+camera.position.z = 5;
+
+// Stars
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(3000 * 3);
+for (let i = 0; i < starPos.length; i++) starPos[i] = (Math.random() - 0.5) * 200;
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starField = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, sizeAttenuation: true }));
+scene.add(starField);
+
+// Globe
+const globeTexture = new THREE.CanvasTexture(offCanvas);
+globeTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const globeGeo = new THREE.SphereGeometry(2, 72, 72);
+const globeMat = new THREE.MeshBasicMaterial({ map: globeTexture });
+const globe    = new THREE.Mesh(globeGeo, globeMat);
+scene.add(globe);
+
+// Atmosphere glow
+const atmosGeo = new THREE.SphereGeometry(2.14, 64, 64);
+const atmosMat = new THREE.ShaderMaterial({
+  vertexShader: `
+    varying vec3 vNormal; varying vec3 vView;
+    void main() {
+      vNormal = normalize(normalMatrix * normal);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vView = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying vec3 vNormal; varying vec3 vView;
+    void main() {
+      float rim = 1.0 - abs(dot(vNormal, vView));
+      float intensity = pow(rim, 2.8) * 0.75;
+      gl_FragColor = vec4(0.22, 0.52, 1.0, intensity);
+    }`,
+  blending: THREE.AdditiveBlending, side: THREE.BackSide,
+  transparent: true, depthWrite: false,
+});
+const atmosphere = new THREE.Mesh(atmosGeo, atmosMat);
+scene.add(atmosphere);
+
+// Window resize
+window.addEventListener('resize', () => {
+  const w = container.clientWidth, h = container.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+});
+
+// ── Rotation & zoom controls ──────────────────────────────────
+let isDragging = false, prevMouse = {x:0,y:0};
+let rotX = 0, rotY = 0, rotTargX = 0, rotTargY = 0;
+let zoomTarget = 5, zoomCurrent = 5;
+
+container.addEventListener('mousedown', e => { isDragging = true; prevMouse = {x:e.clientX, y:e.clientY}; });
+window.addEventListener('mouseup',   () => isDragging = false);
+container.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  rotTargY += (e.clientX - prevMouse.x) * 0.006;
+  rotTargX += (e.clientY - prevMouse.y) * 0.006;
+  rotTargX  = Math.max(-Math.PI/2, Math.min(Math.PI/2, rotTargX));
+  prevMouse  = {x:e.clientX, y:e.clientY};
+});
+container.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomTarget = Math.max(2.8, Math.min(9, zoomTarget + e.deltaY * 0.006));
+}, { passive: false });
+
+// Touch
+container.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) { isDragging = true; prevMouse = {x:e.touches[0].clientX, y:e.touches[0].clientY}; }
+}, { passive: true });
+window.addEventListener('touchend', () => isDragging = false);
+container.addEventListener('touchmove', e => {
+  if (!isDragging || e.touches.length !== 1) return;
+  e.preventDefault();
+  rotTargY += (e.touches[0].clientX - prevMouse.x) * 0.006;
+  rotTargX += (e.touches[0].clientY - prevMouse.y) * 0.006;
+  rotTargX  = Math.max(-Math.PI/2, Math.min(Math.PI/2, rotTargX));
+  prevMouse  = {x:e.touches[0].clientX, y:e.touches[0].clientY};
+}, { passive: false });
+
+// ═══════════════════════════════════════════════════════════════
+// WORLD GENERATION
+// ═══════════════════════════════════════════════════════════════
+function generateWorld() {
+  noiseFunc = buildNoiseFunc(params.seed);
+
+  const terrain = buildTerrain();
+  cities     = placeCities();
+  flowField  = buildFlowField(terrain);
+  spawnTable = buildSpawnTable(flowField);
+  spawnIdx   = 0;
+  particles  = [];
+  for (let i = 0; i < params.numParticles; i++) particles.push(new GlobeParticle(true));
+
+  offCtx.fillStyle = '#04060a';
+  offCtx.fillRect(0, 0, EQ_W, EQ_H);
+  breatheT = 0;
+  _updateCityCount();
+}
+
+function softReset() {
+  offCtx.fillStyle = '#04060a';
+  offCtx.fillRect(0, 0, EQ_W, EQ_H);
+  spawnIdx  = 0;
+  particles = [];
+  for (let i = 0; i < params.numParticles; i++) particles.push(new GlobeParticle(true));
+  breatheT = 0;
+}
+
+function buildTerrain() {
+  const oct = 3.5;
+  const out = new Float32Array(FF_H * FF_W);
+  for (let gy = 0; gy < FF_H; gy++) {
+    for (let gx = 0; gx < FF_W; gx++) {
+      const nx = gx/FF_W, ny = gy/FF_H;
+      let e  = 1.00 * noiseFunc(nx*oct,       ny*oct);
+      e     += 0.50 * noiseFunc(nx*oct*2+100, ny*oct*2+100);
+      e     += 0.25 * noiseFunc(nx*oct*4+200, ny*oct*4+200);
+      e     += 0.10 * noiseFunc(nx*oct*8+300, ny*oct*8+300);
+      e /= 1.85;
+      const lat = 1 - 2*Math.abs(ny - 0.5);
+      out[gy*FF_W+gx] = Math.max(0, Math.min(1, e*0.82 + lat*0.18));
+    }
+  }
+  return out;
+}
+
+// ── World cities: [name, lat, lon] sorted by population ──────────
+const WORLD_CITIES = [
+  ['Tokyo',35.68,139.69],['Delhi',28.61,77.21],['Shanghai',31.23,121.47],
+  ['São Paulo',-23.55,-46.63],['Mexico City',19.43,-99.13],['Cairo',30.04,31.24],
+  ['Mumbai',19.08,72.88],['Beijing',39.91,116.39],['Dhaka',23.72,90.41],
+  ['Osaka',34.69,135.50],['New York',40.71,-74.01],['Karachi',24.86,67.01],
+  ['Buenos Aires',-34.60,-58.38],['Chongqing',29.56,106.55],['Istanbul',41.01,28.95],
+  ['Kolkata',22.57,88.36],['Manila',14.60,120.98],['Lagos',6.45,3.40],
+  ['Rio de Janeiro',-22.91,-43.17],['Tianjin',39.13,117.20],
+  ['Kinshasa',-4.32,15.32],['Guangzhou',23.13,113.26],
+  ['Los Angeles',34.05,-118.24],['Moscow',55.75,37.62],['Shenzhen',22.55,114.06],
+  ['Lahore',31.55,74.34],['Bangalore',12.97,77.60],['Paris',48.85,2.35],
+  ['Bogotá',4.71,-74.07],['Jakarta',-6.21,106.85],['Chennai',13.08,80.27],
+  ['Lima',-12.05,-77.04],['Bangkok',13.75,100.52],['Seoul',37.57,127.00],
+  ['Nagoya',35.18,136.91],['London',51.51,-0.13],['Tehran',35.69,51.42],
+  ['Chicago',41.85,-87.65],['Chengdu',30.66,104.07],['Wuhan',30.60,114.31],
+  ['Hyderabad',17.38,78.49],['Ho Chi Minh City',10.82,106.63],
+  ['Ahmedabad',23.03,72.58],['Kuala Lumpur',3.14,101.69],
+  ['Riyadh',24.69,46.72],['Singapore',1.35,103.82],['Santiago',-33.46,-70.65],
+  ['Hong Kong',22.32,114.17],['Baghdad',33.34,44.40],['Luanda',-8.84,13.23],
+  ['Madrid',40.42,-3.70],['Pune',18.52,73.86],['Nairobi',-1.29,36.82],
+  ['Houston',29.76,-95.37],['Dallas',32.78,-96.80],['Surat',21.20,72.84],
+  ['Johannesburg',-26.21,28.04],['Toronto',43.70,-79.42],
+  ['Dar es Salaam',-6.78,39.27],['Miami',25.77,-80.19],['Barcelona',41.39,2.15],
+  ['Taipei',25.05,121.53],['Ankara',39.93,32.86],['Melbourne',-37.81,144.96],
+  ['Sydney',-33.87,151.21],['Casablanca',33.59,-7.62],['Addis Ababa',9.03,38.74],
+  ['Cape Town',-33.92,18.42],['Accra',5.56,-0.20],['Kampala',0.32,32.58],
+  ['Khartoum',15.55,32.53],['Alexandria',31.20,29.92],['Yangon',16.87,96.15],
+  ['Vancouver',49.25,-123.12],['Seattle',47.61,-122.33],['Denver',39.74,-104.98],
+  ['Atlanta',33.75,-84.39],['Phoenix',33.45,-112.07],['Philadelphia',39.95,-75.17],
+  ['Boston',42.36,-71.06],['Montreal',45.51,-73.55],['Amsterdam',52.37,4.90],
+  ['Vienna',48.21,16.37],['Warsaw',52.23,21.01],['Prague',50.09,14.42],
+  ['Budapest',47.50,19.05],['Stockholm',59.33,18.07],['Oslo',59.91,10.75],
+  ['Copenhagen',55.68,12.57],['Helsinki',60.17,24.93],['Zurich',47.38,8.54],
+  ['Lisbon',38.72,-9.14],['Athens',37.98,23.73],['Dublin',53.33,-6.25],
+  ['Hamburg',53.55,10.00],['Munich',48.14,11.58],['Frankfurt',50.11,8.68],
+  ['Milan',45.46,9.19],['Rome',41.90,12.50],['Brussels',50.85,4.35],
+  ['Rotterdam',51.92,4.48],['Geneva',46.20,6.15],['Beirut',33.89,35.50],
+  ['Amman',31.95,35.93],['Dubai',25.20,55.27],['Doha',25.29,51.53],
+  ['Abu Dhabi',24.47,54.37],['Muscat',23.61,58.59],['Kuwait City',29.37,47.98],
+  ['Colombo',6.93,79.85],['Kathmandu',27.72,85.32],['Phnom Penh',11.57,104.92],
+  ['Ulaanbaatar',47.90,106.89],['Tashkent',41.30,69.27],['Almaty',43.25,76.95],
+  ['Baku',40.41,49.87],['Tbilisi',41.69,44.83],['Yerevan',40.18,44.51],
+  ['Kyiv',50.45,30.52],['Minsk',53.90,27.57],['Riga',56.95,24.11],
+  ['Vilnius',54.69,25.28],['Tallinn',59.44,24.75],['Reykjavik',64.13,-21.82],
+  ['Belgrade',44.80,20.46],['Sofia',42.70,23.32],['Bucharest',44.44,26.10],
+  ['Zagreb',45.81,15.98],['Sarajevo',43.85,18.36],['Montevideo',-34.90,-56.19],
+  ['Asunción',-25.29,-57.65],['La Paz',-16.50,-68.15],['Quito',-0.23,-78.52],
+  ['Caracas',10.48,-66.88],['Havana',23.13,-82.38],['Kingston',18.00,-76.79],
+  ['Panama City',8.99,-79.52],['San José',9.93,-84.08],['Dakar',14.72,-17.47],
+  ['Abidjan',5.35,-4.00],['Bamako',12.65,-8.00],['Conakry',9.54,-13.68],
+  ['Abuja',9.06,7.50],['Kano',12.00,8.52],['Douala',4.05,9.72],
+  ['Yaoundé',3.87,11.52],['Brazzaville',-4.27,15.28],['Libreville',0.39,9.45],
+  ['Lusaka',-15.42,28.28],['Harare',-17.83,31.05],['Maputo',-25.97,32.58],
+  ['Antananarivo',-18.91,47.54],['Auckland',-36.87,174.77],['Kabul',34.52,69.18],
+  ['Islamabad',33.72,73.06],['Freetown',8.49,-13.23],['Monrovia',6.30,-10.80],
+  ['Lomé',6.13,1.22],['Cotonou',6.37,2.42],['Ouagadougou',12.37,-1.53],
+  ['Niamey',13.51,2.12],["N'Djamena",12.11,15.04],['Kigali',-1.94,30.06],
+  ['Mogadishu',2.05,45.34],['Asmara',15.34,38.93],['Lilongwe',-13.97,33.79],
+  ['Windhoek',-22.56,17.08],['Gaborone',-24.65,25.91],
+];
+
+function _updateCityCount() {
+  const el = document.getElementById('city-count');
+  if (el) el.textContent = cities.length;
+}
+
+// ── City placement: real lat/lon → equirectangular projection ────
+function placeCities() {
+  const n = Math.min(params.cityCount, WORLD_CITIES.length);
+  return WORLD_CITIES.slice(0, n).map(([name, lat, lon], i) => {
+    const cx = (lon + 180) / 360 * EQ_W;
+    const cy = (90 - lat) / 180 * EQ_H;
+    const gx = Math.max(0, Math.min(FF_W - 1, (cx / EQ_W * FF_W) | 0));
+    const gy = Math.max(0, Math.min(FF_H - 1, (cy / EQ_H * FF_H) | 0));
+    const mass = 0.3 + 0.7 * Math.exp(-i * 0.022);
+    return { gx, gy, cx, cy, mass, name };
+  });
+}
+
+// Pure curl noise — city markers are visual overlays only, not flow attractors.
+function buildFlowField(terrain) {
+  const ff = [];
+  for (let gy=0;gy<FF_H;gy++) {
+    const row = [];
+    for (let gx=0;gx<FF_W;gx++) {
+      const elev   = terrain[gy*FF_W+gx];
+      const isLand = elev >= LAND_THRESH;
+      let isCoast  = false;
+      outer: for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+        if (!dx&&!dy) continue;
+        const ny2=Math.max(0,Math.min(FF_H-1,gy+dy)), nx2=Math.max(0,Math.min(FF_W-1,gx+dx));
+        if ((terrain[ny2*FF_W+nx2]>=LAND_THRESH)!==isLand){isCoast=true;break outer;}
+      }
+      const ns=0.028, eps=1;
+      const nC=(x,y)=>noiseFunc(x*ns+50,y*ns+50);
+      const dndx=(nC(gx+eps,gy)-nC(gx-eps,gy))/(2*eps);
+      const dndy=(nC(gx,gy+eps)-nC(gx,gy-eps))/(2*eps);
+      row.push({angle:Math.atan2(-dndx,dndy), elev, isCoast});
+    }
+    ff.push(row);
+  }
+  return ff;
+}
+
+function buildSpawnTable(ff) {
+  const table = [];
+  for (let gy=0;gy<FF_H;gy++) for (let gx=0;gx<FF_W;gx++) {
+    const e = ff[gy][gx].elev;
+    if (e <= LAND_THRESH) continue;
+    const w = Math.ceil((e - LAND_THRESH) * 14);
+    if (w < 1) continue;
+    for (let i=0;i<w;i++) table.push({cx:(gx+Math.random())/FF_W*EQ_W, cy:(gy+Math.random())/FF_H*EQ_H});
+  }
+  for (let i=table.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[table[i],table[j]]=[table[j],table[i]];}
+  return table;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GLOBE PARTICLE  (equirectangular coords)
+// ═══════════════════════════════════════════════════════════════
+class GlobeParticle {
+  constructor(stagger) { this.nOff = Math.random()*3000; this.reset(stagger!==false); }
+  reset(stagger) {
+    if (spawnTable.length > 0) {
+      const slot = spawnTable[spawnIdx % spawnTable.length]; spawnIdx++;
+      this.x = slot.cx + (Math.random()-0.5)*12;
+      this.y = slot.cy + (Math.random()-0.5)*12;
+      this.x = ((this.x % EQ_W) + EQ_W) % EQ_W;
+      this.y = Math.max(4, Math.min(EQ_H-4, this.y));
+    } else {
+      this.x = Math.random()*EQ_W;
+      this.y = Math.random()*EQ_H;
+    }
+    this.maxLife = 120 + Math.random()*220;
+    this.life    = stagger ? Math.random()*this.maxLife : 0;
+    this.px=this.x; this.py=this.y;
+    this.elev=0; this.isCoast=false;
+  }
+  _cell() {
+    if (!flowField) return {angle:0, elev:0, isCoast:false};
+    const gx=Math.max(0,Math.min(FF_W-1,(this.x/EQ_W*FF_W)|0));
+    const gy=Math.max(0,Math.min(FF_H-1,(this.y/EQ_H*FF_H)|0));
+    return flowField[gy][gx];
+  }
+  update(breathe) {
+    this.px=this.x; this.py=this.y;
+    const cell=this._cell();
+    this.elev=cell.elev; this.isCoast=cell.isCoast;
+    const turb=(noiseFunc(this.x*0.0008+this.nOff, this.y*0.0008)-0.5)*Math.PI*params.chaos*2;
+    const angle=cell.angle+turb;
+    // Latitude correction: slow particles near poles so they don't look stretched
+    const latCorr = Math.max(0.1, Math.sin(this.y/EQ_H*Math.PI));
+    const densBoost=0.5+this.elev*1.0;
+    const spd=params.flowSpeed*(0.4+Math.random()*0.6)*(0.5+0.5*breathe)*densBoost;
+    this.x += Math.cos(angle)*spd*latCorr;
+    this.y += Math.sin(angle)*spd;
+    this.life++;
+    // Wrap longitude
+    this.x = ((this.x % EQ_W) + EQ_W) % EQ_W;
+    // Reset at poles or end of life
+    if (this.y<2 || this.y>EQ_H-2 || this.life>this.maxLife) this.reset(false);
+  }
+}
+
+function particleColor(pt) {
+  const t  = Math.max(0, Math.min(1, (pt.elev - 0.25) * 1.6));
+  const ci = (t * (PALETTE.length - 1)) | 0;
+  return PALETTE[Math.max(0, Math.min(PALETTE.length - 1, ci))];
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FRAME UPDATE (draws to offscreen canvas each tick)
+// ═══════════════════════════════════════════════════════════════
+function updateFrame() {
+  breatheT++;
+  const breathe = 0.5 + 0.5*Math.sin((breatheT/270)*Math.PI*2);
+
+  // Trail fade
+  offCtx.fillStyle = `rgba(4,6,10,${params.trailFade/255})`;
+  offCtx.fillRect(0, 0, EQ_W, EQ_H);
+
+  // Update particles
+  for (const pt of particles) pt.update(breathe);
+
+  // Bucket render
+  const buckets = new Map();
+  for (const pt of particles) {
+    const lr=pt.life/pt.maxLife, lifeCurve=Math.sin(lr*Math.PI);
+    const dAlpha=0.15+Math.pow(pt.elev,0.6)*0.85;
+    const alpha=lifeCurve*dAlpha*(0.45+0.55*breathe);
+    if (alpha<0.009) continue;
+    const c=particleColor(pt), aQ=Math.round(alpha*8)/8;
+    const key=`${c[0]},${c[1]},${c[2]}_${aQ}`;
+    if (!buckets.has(key)) buckets.set(key,{r:c[0],g:c[1],b:c[2],alpha:aQ,pts:[],coast:pt.isCoast});
+    buckets.get(key).pts.push(pt);
+  }
+  for (const [,bkt] of buckets) {
+    const {r,g,b,alpha,pts,coast}=bkt;
+    offCtx.strokeStyle=`rgba(${r},${g},${b},${Math.min(1,alpha).toFixed(3)})`;
+    offCtx.beginPath();
+    for (const pt of pts) {
+      // Skip lines that wrap across the edge
+      if (Math.abs(pt.x-pt.px) > EQ_W/2) continue;
+      offCtx.lineWidth=(coast?1.9:1.0)*(0.5+pt.elev*1.2) * (EQ_W/1000);
+      offCtx.moveTo(pt.px,pt.py); offCtx.lineTo(pt.x,pt.y);
+    }
+    offCtx.stroke();
+  }
+
+  // City markers + names
+  if (params.showCityMarkers && cities.length) {
+    const scale = EQ_W / 1000;
+    offCtx.save();
+    offCtx.textAlign    = 'center';
+    offCtx.textBaseline = 'top';
+    for (const c of cities) {
+      // Glow halo
+      const r = 18 * c.mass * scale;
+      const grd = offCtx.createRadialGradient(c.cx,c.cy,0,c.cx,c.cy,r);
+      grd.addColorStop(0,`rgba(255,220,140,${0.8*c.mass})`);
+      grd.addColorStop(1,'rgba(255,200,100,0)');
+      offCtx.fillStyle = grd;
+      offCtx.beginPath(); offCtx.arc(c.cx,c.cy,r,0,Math.PI*2); offCtx.fill();
+      // Core dot
+      offCtx.beginPath(); offCtx.arc(c.cx,c.cy,3*scale,0,Math.PI*2);
+      offCtx.fillStyle = `rgba(255,245,210,${0.6+0.4*c.mass})`; offCtx.fill();
+      // Name label (scaled to texture resolution)
+      const fs = Math.round((8 + c.mass * 5) * scale);
+      offCtx.font = `600 ${fs}px Poppins, sans-serif`;
+      const ly = c.cy + r + 4 * scale;
+      offCtx.fillStyle = 'rgba(4,6,10,0.75)';
+      offCtx.fillText(c.name, c.cx + scale, ly + scale);
+      offCtx.fillStyle = `rgba(255,235,180,${0.55+0.45*c.mass})`;
+      offCtx.fillText(c.name, c.cx, ly);
+    }
+    offCtx.restore();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════════════════════
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (needRegen) { generateWorld(); needRegen = false; }
+
+  updateFrame();
+  globeTexture.needsUpdate = true;
+
+  // Smooth rotation interpolation
+  rotX += (rotTargX - rotX) * 0.08;
+  rotY += (rotTargY - rotY) * 0.08;
+
+  // Auto-rotate (only when not being dragged)
+  if (params.autoRotate && !isDragging) {
+    rotTargY += params.rotateSpeed * 0.0007;
+  }
+
+  globe.rotation.x = rotX;
+  globe.rotation.y = rotY;
+  atmosphere.rotation.x = rotX;
+  atmosphere.rotation.y = rotY;
+
+  // Smooth zoom
+  zoomCurrent += (zoomTarget - zoomCurrent) * 0.1;
+  camera.position.z = zoomCurrent;
+
+  renderer.render(scene, camera);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════
+function buildPaletteGrid() {
+  const el = document.getElementById('palette-grid');
+  el.innerHTML = '';
+  Object.entries(PALETTES).forEach(([key, pal]) => {
+    const btn = document.createElement('button');
+    btn.className='palette-btn'+(key===params.paletteKey?' active':'');
+    btn.dataset.key=key;
+    const sw=pal.swatches.slice(0,5).map(c=>`<div class="swatch-dot" style="background:${c}"></div>`).join('');
+    btn.innerHTML=`<div class="palette-swatch">${sw}</div>${pal.label}`;
+    btn.addEventListener('click',()=>{
+      params.paletteKey=key; PALETTE=pal.colors;
+      document.querySelectorAll('.palette-btn').forEach(b=>b.classList.toggle('active',b.dataset.key===key));
+    });
+    el.appendChild(btn);
+  });
+}
+
+function buildSeedSamples() {
+  const el = document.getElementById('seed-samples');
+  if (!el) return;
+  el.innerHTML = '';
+  SAMPLE_SEEDS.forEach(({seed,label})=>{
+    const btn=document.createElement('button');
+    btn.className='seed-sample-btn'+(seed===params.seed?' active':'');
+    btn.dataset.seed=seed;
+    btn.innerHTML=`<span class="seed-num">${seed}</span><span class="seed-lbl">${label}</span>`;
+    btn.addEventListener('click',()=>{
+      params.seed=seed; updateSeedDisplay(); needRegen=true;
+      document.querySelectorAll('.seed-sample-btn').forEach(b=>b.classList.toggle('active',+b.dataset.seed===seed));
+    });
+    el.appendChild(btn);
+  });
+}
+
+function _syncSeedCards() {
+  document.querySelectorAll('.seed-sample-btn').forEach(b=>b.classList.toggle('active',+b.dataset.seed===params.seed));
+}
+function updateSeedDisplay() { document.getElementById('seed-input').value=params.seed; }
+function updateSeed() { const v=parseInt(document.getElementById('seed-input').value); if(v>0){params.seed=v;_syncSeedCards();needRegen=true;} else updateSeedDisplay(); }
+function previousSeed() { params.seed=Math.max(1,params.seed-1); updateSeedDisplay(); _syncSeedCards(); needRegen=true; }
+function nextSeed()     { params.seed+=1;                        updateSeedDisplay(); _syncSeedCards(); needRegen=true; }
+function randomSeedAndUpdate() { params.seed=Math.floor(Math.random()*999999)+1; updateSeedDisplay(); _syncSeedCards(); needRegen=true; }
+
+function updateParam(key, value, displayId, fmt, regen) {
+  params[key]=value;
+  document.getElementById(displayId).textContent=fmt(value);
+  if (regen) needRegen=true;
+}
+
+function toggleCityMarkers() {
+  params.showCityMarkers=!params.showCityMarkers;
+  const btn=document.getElementById('city-toggle');
+  btn.textContent=params.showCityMarkers?'On':'Off';
+  btn.classList.toggle('on',params.showCityMarkers);
+}
+function toggleAutoRotate() {
+  params.autoRotate=!params.autoRotate;
+  const btn=document.getElementById('rotate-toggle');
+  btn.textContent=params.autoRotate?'On':'Off';
+  btn.classList.toggle('on',params.autoRotate);
+}
+function toggleAtmosphere() {
+  atmosphere.visible=!atmosphere.visible;
+  const btn=document.getElementById('atmos-toggle');
+  btn.textContent=atmosphere.visible?'On':'Off';
+  btn.classList.toggle('on',atmosphere.visible);
+}
+function toggleStars() {
+  starField.visible=!starField.visible;
+  const btn=document.getElementById('stars-toggle');
+  btn.textContent=starField.visible?'On':'Off';
+  btn.classList.toggle('on',starField.visible);
+}
+function saveSnapshot() {
+  renderer.render(scene, camera);
+  const a=document.createElement('a');
+  a.download=`elsewhere_globe_${params.seed}.png`;
+  a.href=renderer.domElement.toDataURL('image/png');
+  a.click();
+}
+
+let darkMode = false;
+function toggleDarkMode() {
+  darkMode=!darkMode;
+  document.documentElement.setAttribute('data-theme',darkMode?'dark':'');
+  document.getElementById('dark-toggle').textContent=darkMode?'☾':'☀';
+}
+
+// ── Init ─────────────────────────────────────────────────────
+generateWorld();
+buildPaletteGrid();
+buildSeedSamples();
+updateSeedDisplay();
+animate();
+</script>
+</body>
+</html>

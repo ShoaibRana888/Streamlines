@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Population Flow</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #04060a;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Space Mono', monospace;
+      color: rgba(180, 210, 255, 0.7);
+    }
+
+    /* ── CANVAS AREA ── */
+    #canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ── YEAR DISPLAY ── */
+    #year-display {
+      position: absolute;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 72px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      user-select: none;
+      transition: color 0.3s;
+      text-shadow: 0 0 60px rgba(100,180,255,0.15);
+    }
+    #year-display.active { color: rgba(255,255,255,0.12); }
+
+    /* ── CORNER LABELS ── */
+    #corner-tl {
+      position: absolute; top: 18px; left: 18px;
+      font-size: 9px; letter-spacing: 0.28em;
+      line-height: 1.9; text-transform: uppercase;
+      pointer-events: none; opacity: 0.5;
+    }
+    #corner-tr {
+      position: absolute; top: 18px; right: 18px;
+      font-size: 9px; letter-spacing: 0.2em;
+      text-transform: uppercase; text-align: right;
+      pointer-events: none; opacity: 0.5; line-height: 1.9;
+    }
+    #corner-br {
+      position: absolute; bottom: 18px; right: 18px;
+      font-size: 8px; letter-spacing: 0.15em;
+      opacity: 0.25; pointer-events: none;
+    }
+
+    /* ── CITY LABELS ── */
+    .city-label {
+      position: absolute;
+      font-size: 7px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255, 220, 140, 0.0);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      transition: color 0.8s, opacity 0.8s;
+    }
+    .city-label.visible { color: rgba(255, 220, 140, 0.65); }
+    .city-dot {
+      position: absolute;
+      width: 3px; height: 3px;
+      border-radius: 50%;
+      background: rgba(255, 200, 100, 0);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: background 0.8s;
+    }
+    .city-dot.visible { background: rgba(255, 200, 100, 0.8); }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: 256px; min-width: 256px;
+      background: rgba(4, 8, 16, 0.97);
+      border-left: 1px solid rgba(80, 140, 220, 0.1);
+      display: flex; flex-direction: column;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(80,140,220,0.15) transparent;
+    }
+    #sidebar::-webkit-scrollbar { width: 3px; }
+    #sidebar::-webkit-scrollbar-thumb { background: rgba(80,140,220,0.2); }
+
+    .sb-header {
+      padding: 18px 18px 12px;
+      border-bottom: 1px solid rgba(80,140,220,0.08);
+      font-size: 8px; letter-spacing: 0.35em;
+      text-transform: uppercase; opacity: 0.4;
+    }
+    .section {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(80,140,220,0.06);
+    }
+    .section-label {
+      font-size: 7px; letter-spacing: 0.3em;
+      text-transform: uppercase; opacity: 0.35;
+      margin-bottom: 10px;
+    }
+
+    /* ── MODE TOGGLES ── */
+    .toggle-row {
+      display: flex; gap: 5px; margin-bottom: 6px;
+    }
+    .toggle-btn {
+      flex: 1; background: transparent;
+      border: 1px solid rgba(80,140,220,0.18);
+      color: rgba(140,190,255,0.5);
+      font-family: inherit; font-size: 8px;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      padding: 7px 4px; cursor: pointer;
+      transition: all 0.15s; text-align: center;
+    }
+    .toggle-btn:hover { border-color: rgba(100,180,255,0.4); color: rgba(200,230,255,0.8); }
+    .toggle-btn.active {
+      background: rgba(80,140,220,0.18);
+      border-color: rgba(100,180,255,0.6);
+      color: rgba(220,240,255,1);
+    }
+
+    /* ── YEAR TIMELINE ── */
+    #timeline-wrap {
+      padding: 10px 18px 6px;
+      border-bottom: 1px solid rgba(80,140,220,0.06);
+    }
+    .tl-label {
+      display: flex; justify-content: space-between;
+      font-size: 7px; letter-spacing: 0.2em;
+      text-transform: uppercase; opacity: 0.4; margin-bottom: 8px;
+    }
+    .tl-label span { opacity: 1; color: rgba(255,220,140,0.9); font-size: 9px; }
+    #tl-slider {
+      -webkit-appearance: none; width: 100%; height: 2px;
+      background: rgba(80,140,220,0.2); outline: none; border-radius: 1px;
+      margin-bottom: 8px;
+    }
+    #tl-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 14px; height: 14px;
+      border-radius: 50%; background: rgba(255,200,100,0.9); cursor: pointer;
+    }
+    .tl-controls { display: flex; gap: 5px; }
+    .tl-btn {
+      flex: 1; background: transparent;
+      border: 1px solid rgba(80,140,220,0.18);
+      color: rgba(140,190,255,0.55);
+      font-family: inherit; font-size: 8px;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      padding: 6px 2px; cursor: pointer; transition: all 0.15s;
+    }
+    .tl-btn:hover { border-color: rgba(100,180,255,0.4); color: rgba(200,230,255,0.8); }
+    .tl-btn.active { border-color: rgba(255,200,100,0.6); color: rgba(255,220,140,0.9); }
+
+    /* speed dots */
+    .speed-row { display: flex; gap: 4px; margin-top: 6px; align-items: center; }
+    .speed-label { font-size: 7px; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.35; margin-right: 4px; }
+    .speed-dot {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 1px solid rgba(80,140,220,0.2);
+      background: transparent; cursor: pointer;
+      font-family: inherit; font-size: 7px;
+      color: rgba(140,190,255,0.5);
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .speed-dot:hover { border-color: rgba(255,200,100,0.5); color: rgba(255,220,140,0.8); }
+    .speed-dot.active { background: rgba(255,200,100,0.15); border-color: rgba(255,200,100,0.7); color: rgba(255,230,150,1); }
+
+    /* ── SLIDERS ── */
+    .ctrl-row { margin-bottom: 12px; }
+    .ctrl-row:last-child { margin-bottom: 0; }
+    .ctrl-label {
+      display: flex; justify-content: space-between;
+      font-size: 7px; letter-spacing: 0.18em;
+      text-transform: uppercase; opacity: 0.4; margin-bottom: 5px;
+    }
+    .ctrl-label span { opacity: 1; color: rgba(140,200,255,0.8); }
+    input[type=range] {
+      -webkit-appearance: none; width: 100%; height: 2px;
+      background: rgba(80,140,220,0.2); outline: none; border-radius: 1px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 11px; height: 11px;
+      border-radius: 50%; background: rgba(100,180,255,0.8); cursor: pointer;
+    }
+
+    /* ── PALETTES ── */
+    .palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .palette-btn {
+      border: 1px solid rgba(80,140,220,0.15); border-radius: 2px;
+      cursor: pointer; padding: 6px 6px;
+      font-family: inherit; font-size: 7px; letter-spacing: 0.12em;
+      text-transform: uppercase; color: rgba(160,210,255,0.55);
+      background: transparent; transition: all 0.15s; text-align: center;
+    }
+    .palette-btn:hover { border-color: rgba(100,180,255,0.4); color: rgba(200,230,255,0.85); }
+    .palette-btn.active { border-color: rgba(100,180,255,0.65); color: rgba(220,240,255,1); background: rgba(80,140,220,0.1); }
+    .palette-swatch { display: flex; gap: 2px; margin-bottom: 4px; justify-content: center; }
+    .swatch-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* ── ACTION BTNS ── */
+    .action-btn {
+      width: 100%; background: transparent;
+      border: 1px solid rgba(80,140,220,0.18);
+      color: rgba(140,190,255,0.55); font-family: inherit;
+      font-size: 8px; letter-spacing: 0.18em; text-transform: uppercase;
+      padding: 8px; cursor: pointer; margin-bottom: 5px; transition: all 0.15s;
+    }
+    .action-btn:hover { background: rgba(80,140,220,0.08); border-color: rgba(100,180,255,0.5); color: rgba(200,230,255,0.9); }
+    .action-btn:last-child { margin-bottom: 0; }
+    .action-btn.record-active { border-color: rgba(255,80,80,0.7); color: rgba(255,120,120,0.9); }
+
+    /* ── LEGEND ── */
+    #legend {
+      display: flex; gap: 8px; align-items: center;
+      padding: 10px 18px;
+      border-bottom: 1px solid rgba(80,140,220,0.06);
+    }
+    .legend-item { display: flex; align-items: center; gap: 4px; font-size: 7px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.5; }
+    .legend-swatch { width: 24px; height: 3px; border-radius: 1px; }
+
+    /* loading */
+    #loading {
+      display: none; position: absolute; inset: 0;
+      background: rgba(0,0,0,0.75); align-items: center; justify-content: center;
+      font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase;
+      color: rgba(100,180,255,0.7); pointer-events: none; flex-direction: column; gap: 12px;
+    }
+    #loading.show { display: flex; }
+    #load-progress { font-size: 7px; opacity: 0.5; letter-spacing: 0.2em; }
+  </style>
+</head>
+<body>
+
+<!-- CANVAS AREA -->
+<div id="canvas-wrap">
+  <div id="canvas-container" style="position:relative;">
+    <div id="loading">
+      <div>Loading data...</div>
+      <div id="load-progress"></div>
+    </div>
+  </div>
+  <div id="year-display">1950</div>
+  <div id="corner-tl">
+    <div>World Population Flow</div>
+    <div id="pop-total" style="opacity:0.5;font-size:8px;">—</div>
+  </div>
+  <div id="corner-tr">
+    <div id="mode-label">Terrain + Population</div>
+    <div style="opacity:0.4;font-size:8px;">GPW v4 · UN WPP 2022</div>
+  </div>
+  <div id="corner-br">S — snapshot · R — record · Space — play/pause</div>
+  <!-- city labels injected here -->
+</div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="sb-header">Population Flow / Controls</div>
+
+  <!-- MODE -->
+  <div class="section">
+    <div class="section-label">Render Mode</div>
+    <div class="toggle-row">
+      <button class="toggle-btn active" id="mode-terrain" onclick="setMode('terrain')">Terrain</button>
+      <button class="toggle-btn active" id="mode-population" onclick="setMode('population')">Population</button>
+      <button class="toggle-btn" id="mode-growth" onclick="setMode('growth')">Growth</button>
+    </div>
+    <div class="toggle-row">
+      <button class="toggle-btn active" id="toggle-cities" onclick="toggleCities()">City Labels</button>
+      <button class="toggle-btn active" id="toggle-coastline" onclick="toggleCoastline()">Coastline</button>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div id="timeline-wrap">
+    <div class="section-label">Year</div>
+    <div class="tl-label">Timeline <span id="tl-year-val">1950</span></div>
+    <input type="range" id="tl-slider" min="0" max="10" step="1" value="0">
+    <div class="tl-controls">
+      <button class="tl-btn active" id="btn-play" onclick="togglePlay()">⏸ Pause</button>
+      <button class="tl-btn" onclick="resetTimeline()">↺ Reset</button>
+      <button class="tl-btn" onclick="stepYear(-1)">◀</button>
+      <button class="tl-btn" onclick="stepYear(1)">▶</button>
+    </div>
+    <div class="speed-row">
+      <span class="speed-label">Speed</span>
+      <button class="speed-dot" onclick="setSpeed(0.002)">·</button>
+      <button class="speed-dot active" onclick="setSpeed(0.005)">··</button>
+      <button class="speed-dot" onclick="setSpeed(0.012)">···</button>
+      <button class="speed-dot" onclick="setSpeed(0.03)">⚡</button>
+    </div>
+  </div>
+
+  <!-- PARTICLES -->
+  <div class="section">
+    <div class="section-label">Particles</div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Count <span id="val-count">7000</span></div>
+      <input type="range" id="sl-count" min="1000" max="16000" step="500" value="7000">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Speed <span id="val-speed">1.4</span></div>
+      <input type="range" id="sl-speed" min="0.3" max="4.0" step="0.1" value="1.4">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Trail <span id="val-trail">200</span></div>
+      <input type="range" id="sl-trail" min="40" max="500" step="10" value="200">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Fade <span id="val-fade">16</span></div>
+      <input type="range" id="sl-fade" min="2" max="60" step="1" value="16">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Chaos <span id="val-chaos">0.5</span></div>
+      <input type="range" id="sl-chaos" min="0" max="2.0" step="0.05" value="0.5">
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label">Glow <span id="val-glow">2</span></div>
+      <input type="range" id="sl-glow" min="1" max="5" step="1" value="2">
+    </div>
+  </div>
+
+  <!-- PALETTE -->
+  <div class="section">
+    <div class="section-label">Color Palette</div>
+    <div class="palette-grid" id="palette-grid"></div>
+  </div>
+
+  <!-- LEGEND -->
+  <div id="legend">
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:linear-gradient(90deg,#001030,#0060b0,#00c8b4)"></div>
+      <span>Ocean</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:linear-gradient(90deg,#29a691,#fcd265,#ffffff)"></div>
+      <span>Land→Peak</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:linear-gradient(90deg,#1f3359,#db4f54)"></div>
+      <span>Growth</span>
+    </div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="section">
+    <div class="section-label">Export</div>
+    <button class="action-btn" onclick="saveSnapshot()">Save PNG</button>
+    <button class="action-btn" id="btn-record" onclick="toggleRecord()">⏺ Record WebM</button>
+    <button class="action-btn" onclick="clearCanvas()">Clear Canvas</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// PALETTES
+// ═══════════════════════════════════════════════════════════════
+const PALETTES = {
+  fidenza: {
+    label: 'Fidenza', swatches: ['#DB4F54','#E67D32','#FCD265','#B8D9CE','#29A691','#315F8C'],
+    colors: [[219,79,84],[209,42,47],[230,125,50],[252,210,101],[252,188,25],[247,177,161],[224,215,197],[184,217,206],[41,166,145],[18,26,51],[31,51,89],[49,95,140],[124,169,191],[84,62,46],[59,43,32]],
+  },
+  ocean: {
+    label: 'Ocean', swatches: ['#001840','#0060b0','#00a8c0','#00c8b4','#b4a050','#fff'],
+    colors: [[0,18,64],[0,48,120],[0,96,180],[0,160,200],[0,200,190],[180,160,80],[80,120,40],[255,255,255]],
+  },
+  miami: {
+    label: 'Miami', swatches: ['#E0E0E0','#F2BDC6','#4E9FD9','#89CDF0','#F0B96C','#7670BA'],
+    colors: [[224,224,224],[242,189,198],[78,159,217],[137,205,240],[240,185,108],[242,208,85],[150,216,217],[118,112,186]],
+  },
+  seoul: {
+    label: 'Seoul', swatches: ['#8093A6','#516D94','#343E4D','#D47985','#C7BFB3','#102440'],
+    colors: [[128,147,166],[81,109,148],[52,62,77],[212,121,133],[204,149,156],[199,191,179],[148,121,139],[16,36,64]],
+  },
+  berlin: {
+    label: 'Berlin', swatches: ['#384F66','#E68627','#A62714','#751A1A','#1D2E45','#40232A'],
+    colors: [[56,79,102],[36,62,89],[230,134,39],[166,39,20],[117,26,26],[29,46,69],[31,36,69],[64,35,42]],
+  },
+  edinburgh: {
+    label: 'Edinburgh', swatches: ['#F5F2EB','#DE351B','#385766','#F0851A','#F7B819','#1F403A'],
+    colors: [[245,242,235],[242,153,145],[222,53,27],[56,87,102],[89,74,58],[240,133,26],[247,184,25],[31,64,58]],
+  },
+  seattle: {
+    label: 'Seattle', swatches: ['#62879E','#EBC26A','#BABD9D','#33402D','#1F2933','#D9CFBA'],
+    colors: [[98,135,158],[70,105,140],[235,194,106],[242,179,44],[186,189,157],[136,140,112],[51,64,45],[31,41,51]],
+  },
+  austin: {
+    label: 'Austin', swatches: ['#1B73B3','#DEA2A9','#459299','#F0C030','#E05B22','#EBB4A0'],
+    colors: [[27,115,179],[28,69,128],[46,63,115],[222,162,169],[69,146,153],[169,196,189],[240,192,48],[224,91,34]],
+  },
+};
+
+// Growth rate palette — blue=shrinking, red=booming
+const GROWTH_PALETTE = [
+  [20,  40, 120],  // shrinking fast
+  [40,  80, 160],  // slight decline
+  [60, 100, 140],  // stable-ish
+  [180,180,180],   // neutral
+  [200,160, 60],   // slow growth
+  [220,100, 40],   // fast growth
+  [200, 40, 30],   // boom
+];
+
+const BOUNDARY_COLOR = [255, 180, 40];
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+const YEARS      = [1975,1980,1985,1990,1995,2000,2005,2010,2015,2020,2025];
+const YEAR_NAMES = YEARS.map(String);
+
+// World population totals (billions) for display
+const POP_TOTALS = {1975:'4.1B',1980:'4.4B',1985:'4.8B',1990:'5.3B',1995:'5.7B',
+                   2000:'6.1B',2005:'6.5B',2010:'6.9B',2015:'7.4B',2020:'7.8B',2025:'8.2B'};
+
+let CONFIG = {
+  numParticles: 7000,
+  particleSpeed: 1.4,
+  particleLifeMax: 200,
+  bgFade: 16,
+  breathePeriod: 260,
+  noiseChaos: 0.5,
+  glowLayers: 2,
+};
+
+let currentPaletteKey = 'fidenza';
+let PALETTE = PALETTES.fidenza.colors;
+
+// mode flags
+let modeUseTerrain    = true;
+let modeUsePopulation = true;
+let modeUseGrowth     = false;
+let showCities        = true;
+let showCoastline     = true;
+
+// data
+let terrainData   = null;   // world.json grid
+let popData       = null;   // population.json full object
+let popGrids      = {};     // year → Float32Array grid
+let growthGrids   = {};     // year → Float32Array grid
+let citiesData    = [];
+
+// flow fields
+let terrainFF     = null;   // from world terrain
+let popFF         = null;   // from current population
+let activeFF      = null;   // what particles use
+
+// timeline
+let yearIdx       = 0;      // index into YEARS
+let yearFrac      = 0;      // 0-1 interpolation between yearIdx and yearIdx+1
+let isPlaying     = true;
+let yearSpeed     = 0.005;  // fraction of year per frame
+let breatheT      = 0;
+
+// canvas
+let canvasW = 0, canvasH = 0;
+const GRID_W = 1024, GRID_H = 512;
+const ASPECT = 2;
+
+// particles
+let particles = [];
+let needClear   = false;
+let needRespawn = false;
+let p5instance  = null;
+
+// recording
+let mediaRecorder = null, recordChunks = [], isRecording = false;
+let yearFlash = 0; // flash intensity on year change
+
+// ═══════════════════════════════════════════════════════════════
+// TERRAIN FLOW FIELD
+// ═══════════════════════════════════════════════════════════════
+function buildTerrainFF(t) {
+  const H = t.length, W = t[0].length;
+  const hasOcean = t[0][0] < 0.45 || t[Math.floor(H/2)][Math.floor(W/2)] < 0.45;
+  let ff = [];
+  for (let y = 0; y < H; y++) {
+    let row = [];
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0,x-1), x1 = Math.min(W-1,x+1);
+      const y0 = Math.max(0,y-1), y1 = Math.min(H-1,y+1);
+      const gx = t[y][x1] - t[y][x0];
+      const gy = t[y1][x] - t[y0][x];
+      const elev = t[y][x];
+      let isCoast = false;
+      if (hasOcean) {
+        const isLand = elev >= 0.5;
+        outer: for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+          if (!dx&&!dy) continue;
+          if ((t[Math.max(0,Math.min(H-1,y+dy))][Math.max(0,Math.min(W-1,x+dx))]>=0.5)!==isLand){isCoast=true;break outer;}
+        }
+      }
+      row.push({ gx, gy, elev, isCoast, pop:0, growth:0.5 });
+    }
+    ff.push(row);
+  }
+  return ff;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// POPULATION FLOW FIELD (gradient toward density)
+// ═══════════════════════════════════════════════════════════════
+function buildPopFF(popGrid, growthGrid) {
+  const H = GRID_H, W = GRID_W;
+  let ff = [];
+  for (let y = 0; y < H; y++) {
+    let row = [];
+    for (let x = 0; x < W; x++) {
+      const x0=Math.max(0,x-1),x1=Math.min(W-1,x+1);
+      const y0=Math.max(0,y-1),y1=Math.min(H-1,y+1);
+      const gx = popGrid[y*W+x1] - popGrid[y*W+x0];
+      const gy = popGrid[y1*W+x] - popGrid[y0*W+x];
+      const pop = popGrid[y*W+x];
+      const growth = growthGrid ? growthGrid[y*W+x] : 0.5;
+      row.push({ gx, gy, elev: pop, isCoast:false, pop, growth });
+    }
+    ff.push(row);
+  }
+  return ff;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BLEND TWO FLOW FIELDS
+// ═══════════════════════════════════════════════════════════════
+function blendFF(ffA, ffB, t) {
+  if (!ffA) return ffB;
+  if (!ffB) return ffA;
+  const H = ffA.length, W = ffA[0].length;
+  let ff = [];
+  for (let y=0;y<H;y++) {
+    let row=[];
+    for (let x=0;x<W;x++) {
+      const a=ffA[y][x], b=ffB[y][x];
+      row.push({
+        gx: a.gx*(1-t)+b.gx*t,
+        gy: a.gy*(1-t)+b.gy*t,
+        elev: a.elev*(1-t)+b.elev*t,
+        isCoast: a.isCoast,
+        pop: b.pop,
+        growth: b.growth,
+      });
+    }
+    ff.push(row);
+  }
+  return ff;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INTERPOLATE POPULATION GRIDS
+// ═══════════════════════════════════════════════════════════════
+function interpGrid(gridA, gridB, t) {
+  if (!gridA) return gridB;
+  if (!gridB) return gridA;
+  const n = gridA.length;
+  const out = new Float32Array(n);
+  for (let i=0;i<n;i++) out[i]=gridA[i]*(1-t)+gridB[i]*t;
+  return out;
+}
+
+function flattenGrid(grid2d) {
+  const H=grid2d.length, W=grid2d[0].length;
+  const out=new Float32Array(H*W);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) out[y*W+x]=grid2d[y][x];
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UPDATE ACTIVE FLOW FIELD FOR CURRENT YEAR
+// ═══════════════════════════════════════════════════════════════
+function updateActiveFF() {
+  const y0 = YEARS[yearIdx];
+  const y1 = YEARS[Math.min(YEARS.length-1, yearIdx+1)];
+  const f  = yearFrac;
+
+  let pGrid = null, gGrid = null;
+  if (popGrids[y0] && popGrids[y1]) {
+    pGrid = interpGrid(popGrids[y0], popGrids[y1], f);
+    gGrid = growthGrids[y0] ? interpGrid(growthGrids[y0], growthGrids[y1]||growthGrids[y0], f) : null;
+  } else if (popGrids[y0]) {
+    pGrid = popGrids[y0];
+    gGrid = growthGrids[y0] || null;
+  }
+
+  if (!pGrid) { activeFF = terrainFF; return; }
+
+  popFF = buildPopFF(pGrid, gGrid);
+
+  // blend terrain and population FF based on mode
+  if (modeUseTerrain && modeUsePopulation) {
+    activeFF = blendFF(terrainFF, popFF, 0.6);
+  } else if (modeUsePopulation) {
+    activeFF = popFF;
+  } else {
+    activeFF = terrainFF;
+  }
+
+  // inject pop + growth values into FF cells
+  if (activeFF && pGrid) {
+    for (let y=0;y<GRID_H;y++) for (let x=0;x<GRID_W;x++) {
+      activeFF[y][x].pop = pGrid[y*GRID_W+x];
+      activeFF[y][x].growth = gGrid ? gGrid[y*GRID_W+x] : 0.5;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PARTICLE CLASS — population-aware spawning + rendering
+// ═══════════════════════════════════════════════════════════════
+
+// Pre-built weighted spawn table — rebuilt each year transition
+let spawnTable = null;   // flat array of {x,y} canvas positions biased to pop density
+let spawnIdx   = 0;
+
+function buildSpawnTable() {
+  if (!popGrids[YEARS[yearIdx]]) return;
+  const grid = popGrids[YEARS[yearIdx]];
+  const table = [];
+  const threshold = 0.04; // only spawn in cells with meaningful population
+  for (let gy=0; gy<GRID_H; gy++) {
+    for (let gx=0; gx<GRID_W; gx++) {
+      const p = grid[gy*GRID_W+gx];
+      if (p < threshold) continue;
+      // add cell multiple times proportional to population
+      const weight = Math.ceil(p * p * 12); // quadratic — cities dominate
+      for (let w=0; w<weight; w++) {
+        table.push({
+          cx: (gx + Math.random()) / GRID_W * canvasW,
+          cy: (gy + Math.random()) / GRID_H * canvasH,
+        });
+      }
+    }
+  }
+  // shuffle
+  for (let i=table.length-1;i>0;i--) {
+    const j=(Math.random()*(i+1))|0;
+    [table[i],table[j]]=[table[j],table[i]];
+  }
+  spawnTable = table;
+  spawnIdx   = 0;
+  console.log(`Spawn table: ${table.length} slots`);
+}
+
+class Particle {
+  constructor(stagger) { this.nOff=Math.random()*1000; this.reset(stagger!==false); }
+
+  reset(stagger) {
+    // spawn from population-weighted table when available, else random
+    if (spawnTable && spawnTable.length > 0 && modeUsePopulation) {
+      const slot = spawnTable[spawnIdx % spawnTable.length];
+      spawnIdx++;
+      this.x = slot.cx + (Math.random()-0.5)*8;
+      this.y = slot.cy + (Math.random()-0.5)*8;
+    } else {
+      this.x = Math.random()*canvasW;
+      this.y = Math.random()*canvasH;
+    }
+    this.maxLife = CONFIG.particleLifeMax*(0.5+Math.random()*0.5);
+    this.life    = stagger ? Math.random()*this.maxLife : 0;
+    this.px=this.x; this.py=this.y;
+    this.elev=0; this.pop=0; this.growth=0.5; this.isCoast=false;
+    this.weight=1; // visual weight driven by pop
+  }
+
+  getCell(x,y) {
+    if (!activeFF) return {gx:0,gy:0.05,elev:0,pop:0,growth:0.5,isCoast:false};
+    const tx=Math.max(0,Math.min(GRID_W-1,(x/canvasW*GRID_W)|0));
+    const ty=Math.max(0,Math.min(GRID_H-1,(y/canvasH*GRID_H)|0));
+    return activeFF[ty][tx];
+  }
+
+  update(breathe, noiseTime) {
+    this.px=this.x; this.py=this.y;
+    const cell = this.getCell(this.x,this.y);
+    const {gx,gy,elev,pop,growth,isCoast} = cell;
+    const angle = Math.atan2(gy,gx) + Math.PI*0.5
+      + (sNoise(this.x*0.003+this.nOff, this.y*0.003, noiseTime)-0.5)*Math.PI*CONFIG.noiseChaos;
+    const popBoost = modeUsePopulation ? 0.5 + pop*1.2 : 1.0;
+    const spd = CONFIG.particleSpeed*(0.4+Math.random()*0.8)*(0.5+0.5*breathe)*popBoost;
+    this.x += Math.cos(angle)*spd;
+    this.y += Math.sin(angle)*spd;
+    this.elev=elev; this.pop=pop; this.growth=growth; this.isCoast=isCoast;
+    // visual weight: how bright/thick this particle renders
+    this.weight = modeUsePopulation ? Math.pow(pop, 0.5) : 0.6;
+    this.life++;
+    if (this.life>this.maxLife||this.x<0||this.x>canvasW||this.y<0||this.y>canvasH) this.reset(false);
+  }
+}
+
+function sNoise(x,y,t) {
+  return ((Math.sin(x*127.1+y*311.7+t*74.3)*0.5+0.5)+(Math.sin(x*269.5+y*183.3+t*37.1)*0.25+0.125))/0.75*0.5;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COLOR SELECTION — dramatic, population-driven
+// ═══════════════════════════════════════════════════════════════
+function getParticleColor(pt) {
+  if (showCoastline && pt.isCoast) return BOUNDARY_COLOR;
+
+  if (modeUseGrowth && pt.pop > 0.03) {
+    // growth: vivid blue→red spectrum
+    const ci = Math.max(0, Math.min(GROWTH_PALETTE.length-1, (pt.growth*(GROWTH_PALETTE.length-1))|0));
+    return GROWTH_PALETTE[ci];
+  }
+
+  if (modeUsePopulation) {
+    // map pop directly to palette — high pop = bright end of palette
+    const ci = Math.max(0, Math.min(PALETTE.length-1, (pt.pop*(PALETTE.length-1))|0));
+    return PALETTE[ci];
+  }
+
+  // terrain only
+  const ci = Math.max(0, Math.min(PALETTE.length-1, (pt.elev*(PALETTE.length-1))|0));
+  return PALETTE[ci];
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TIMELINE CONTROLS
+// ═══════════════════════════════════════════════════════════════
+function togglePlay() {
+  isPlaying = !isPlaying;
+  document.getElementById('btn-play').textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+  document.getElementById('btn-play').classList.toggle('active', isPlaying);
+}
+function resetTimeline() {
+  yearIdx=0; yearFrac=0; isPlaying=true;
+  document.getElementById('tl-slider').value=0;
+  document.getElementById('btn-play').textContent='⏸ Pause';
+  document.getElementById('btn-play').classList.add('active');
+  needClear=true; updateYearDisplay();
+}
+function stepYear(dir) {
+  isPlaying=false;
+  yearIdx=Math.max(0,Math.min(YEARS.length-1,yearIdx+dir));
+  yearFrac=0;
+  document.getElementById('tl-slider').value=yearIdx;
+  document.getElementById('btn-play').textContent='▶ Play';
+  updateYearDisplay(); updateActiveFF();
+}
+function setSpeed(s) {
+  yearSpeed=s;
+  document.querySelectorAll('.speed-dot').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+function updateYearDisplay() {
+  const y = YEARS[yearIdx];
+  const el = document.getElementById('year-display');
+  el.textContent = y;
+  el.classList.toggle('active', isPlaying);
+  document.getElementById('tl-year-val').textContent = y;
+  document.getElementById('pop-total').textContent = 'Population: ' + (POP_TOTALS[y]||'—');
+  // sync slider
+  document.getElementById('tl-slider').value = yearIdx;
+  updateCityLabels();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODE CONTROLS
+// ═══════════════════════════════════════════════════════════════
+function setMode(mode) {
+  if (mode==='terrain')    modeUseTerrain    = !modeUseTerrain;
+  if (mode==='population') modeUsePopulation = !modeUsePopulation;
+  if (mode==='growth')     modeUseGrowth     = !modeUseGrowth;
+  document.getElementById('mode-terrain').classList.toggle('active',    modeUseTerrain);
+  document.getElementById('mode-population').classList.toggle('active', modeUsePopulation);
+  document.getElementById('mode-growth').classList.toggle('active',     modeUseGrowth);
+  updateActiveFF();
+  const labels=[];
+  if (modeUseTerrain)    labels.push('Terrain');
+  if (modeUsePopulation) labels.push('Population');
+  if (modeUseGrowth)     labels.push('Growth');
+  document.getElementById('mode-label').textContent = labels.join(' + ')||'Raw';
+}
+function toggleCities() {
+  showCities=!showCities;
+  document.getElementById('toggle-cities').classList.toggle('active',showCities);
+  document.querySelectorAll('.city-label,.city-dot').forEach(el=>{ if(!showCities) el.classList.remove('visible'); });
+  if (showCities) updateCityLabels();
+}
+function toggleCoastline() {
+  showCoastline=!showCoastline;
+  document.getElementById('toggle-coastline').classList.toggle('active',showCoastline);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CITY LABELS
+// ═══════════════════════════════════════════════════════════════
+function initCityLabels() {
+  const wrap = document.getElementById('canvas-wrap');
+  citiesData.forEach((city,i) => {
+    const dot = document.createElement('div');
+    dot.className='city-dot'; dot.id=`cdot-${i}`; wrap.appendChild(dot);
+    const lbl = document.createElement('div');
+    lbl.className='city-label'; lbl.id=`clbl-${i}`;
+    lbl.textContent=city.name; wrap.appendChild(lbl);
+  });
+  updateCityLabels();
+}
+
+function updateCityLabels() {
+  if (!citiesData.length||!canvasW) return;
+  const y = YEARS[yearIdx];
+  // scale factor: current year pop relative to 2020
+  const scaleKeys = Object.keys(POP_TOTALS);
+  citiesData.forEach((city,i) => {
+    const dot = document.getElementById(`cdot-${i}`);
+    const lbl = document.getElementById(`clbl-${i}`);
+    if (!dot||!lbl) return;
+
+    // convert lon/lat to canvas x/y
+    const cx = ((city.lon+180)/360)*canvasW;
+    const cy = ((90-city.lat)/180)*canvasH;
+
+    // get canvas position relative to canvas-wrap
+    const container = document.getElementById('canvas-container');
+    const rect = container ? container.getBoundingClientRect() : null;
+    const wrapRect = document.getElementById('canvas-wrap').getBoundingClientRect();
+    const offsetX = rect ? rect.left - wrapRect.left : 0;
+    const offsetY = rect ? rect.top  - wrapRect.top  : 0;
+
+    const px = cx + offsetX, py = cy + offsetY;
+
+    dot.style.left = px+'px'; dot.style.top = py+'px';
+    lbl.style.left = (px+6)+'px'; lbl.style.top = (py-8)+'px';
+
+    // show cities above a population threshold scaled to year
+    const yearScale = (y-1950)/(2026-1950);
+    const threshold = 5 - yearScale*3; // fewer hidden in later years
+    const visible = showCities && city.pop2020 > threshold;
+    dot.classList.toggle('visible',visible);
+    lbl.classList.toggle('visible',visible);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PALETTE UI
+// ═══════════════════════════════════════════════════════════════
+function buildPaletteGrid() {
+  const el=document.getElementById('palette-grid');
+  el.innerHTML='';
+  Object.entries(PALETTES).forEach(([key,pal])=>{
+    const btn=document.createElement('button');
+    btn.className='palette-btn'+(key===currentPaletteKey?' active':'');
+    btn.dataset.key=key;
+    const sw=pal.swatches.slice(0,5).map(c=>`<div class="swatch-dot" style="background:${c}"></div>`).join('');
+    btn.innerHTML=`<div class="palette-swatch">${sw}</div>${pal.label}`;
+    btn.addEventListener('click',()=>{
+      currentPaletteKey=key; PALETTE=pal.colors;
+      document.querySelectorAll('.palette-btn').forEach(b=>b.classList.toggle('active',b.dataset.key===key));
+    });
+    el.appendChild(btn);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SLIDERS
+// ═══════════════════════════════════════════════════════════════
+function wireSliders() {
+  const defs=[
+    {id:'sl-count',  val:'val-count',  key:'numParticles',   parse:parseInt,   fmt:v=>v.toLocaleString(), respawn:true},
+    {id:'sl-speed',  val:'val-speed',  key:'particleSpeed',  parse:parseFloat, fmt:v=>v.toFixed(1)},
+    {id:'sl-trail',  val:'val-trail',  key:'particleLifeMax',parse:parseInt,   fmt:v=>v},
+    {id:'sl-fade',   val:'val-fade',   key:'bgFade',         parse:parseInt,   fmt:v=>v},
+    {id:'sl-chaos',  val:'val-chaos',  key:'noiseChaos',     parse:parseFloat, fmt:v=>v.toFixed(2)},
+    {id:'sl-glow',   val:'val-glow',   key:'glowLayers',     parse:parseInt,   fmt:v=>v},
+  ];
+  defs.forEach(s=>{
+    const el=document.getElementById(s.id);
+    if (!el) return;
+    const ve=document.getElementById(s.val);
+    el.addEventListener('input',()=>{ const v=s.parse(el.value); if(ve)ve.textContent=s.fmt(v); CONFIG[s.key]=v; });
+    if (s.respawn) el.addEventListener('change',()=>{ needRespawn=true; });
+  });
+
+  // timeline scrubber
+  document.getElementById('tl-slider').addEventListener('input', e=>{
+    yearIdx=parseInt(e.target.value); yearFrac=0;
+    isPlaying=false;
+    document.getElementById('btn-play').textContent='▶ Play';
+    document.getElementById('btn-play').classList.remove('active');
+    updateYearDisplay(); updateActiveFF();
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════════════
+function clearCanvas()  { needClear=true; }
+function saveSnapshot() {
+  const c=document.querySelector('#canvas-container canvas');
+  if (!c) return;
+  const a=document.createElement('a');
+  a.download=`popflow_${YEARS[yearIdx]}_${Date.now()}.png`;
+  a.href=c.toDataURL('image/png'); a.click();
+}
+function toggleRecord() {
+  if (isRecording) {
+    mediaRecorder.stop(); isRecording=false;
+    document.getElementById('btn-record').textContent='⏺ Record WebM';
+    document.getElementById('btn-record').classList.remove('record-active');
+  } else {
+    const c=document.querySelector('#canvas-container canvas');
+    if (!c) return;
+    recordChunks=[];
+    mediaRecorder=new MediaRecorder(c.captureStream(30),{mimeType:'video/webm;codecs=vp9',videoBitsPerSecond:8_000_000});
+    mediaRecorder.ondataavailable=e=>{ if(e.data.size>0) recordChunks.push(e.data); };
+    mediaRecorder.onstop=()=>{
+      const blob=new Blob(recordChunks,{type:'video/webm'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download=`popflow_${Date.now()}.webm`; a.click();
+    };
+    mediaRecorder.start(); isRecording=true;
+    document.getElementById('btn-record').textContent='⏹ Stop Recording';
+    document.getElementById('btn-record').classList.add('record-active');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// P5 SKETCH
+// ═══════════════════════════════════════════════════════════════
+new p5(function(p) {
+  p5instance=p;
+  let ctx=null, lastTime=0, noiseTime=0;
+  const FRAME_MS=1000/30;
+
+  p.preload=function() {
+    document.getElementById('load-progress').textContent='Loading terrain...';
+    document.getElementById('loading').classList.add('show');
+
+    // load world terrain
+    p.loadJSON('world.json', data=>{
+      terrainData=data;
+      document.getElementById('load-progress').textContent='Building terrain flow field...';
+      terrainFF=buildTerrainFF(terrainData);
+
+      // load population data
+      document.getElementById('load-progress').textContent='Loading population data...';
+      p.loadJSON('population.json', popJson=>{
+        popData=popJson;
+        YEARS.forEach(y=>{
+          if (popJson.population[y]) {
+            popGrids[y]=flattenGrid(popJson.population[y]);
+          }
+          if (popJson.growth[y]) {
+            growthGrids[y]=flattenGrid(popJson.growth[y]);
+          }
+        });
+        citiesData=popJson.cities||[];
+        buildSpawnTable();
+        document.getElementById('load-progress').textContent='Ready';
+        document.getElementById('loading').classList.remove('show');
+      }, ()=>{
+        // population.json missing — terrain only
+        document.getElementById('load-progress').textContent='population.json not found — terrain mode only';
+        setTimeout(()=>document.getElementById('loading').classList.remove('show'),2000);
+      });
+    }, ()=>{
+      // world.json missing
+      document.getElementById('load-progress').textContent='world.json not found — demo mode';
+      setTimeout(()=>document.getElementById('loading').classList.remove('show'),2000);
+    });
+  };
+
+  function computeCanvasSize() {
+    const aW=window.innerWidth-256, aH=window.innerHeight;
+    let w,h;
+    if (aW/aH>ASPECT) { h=aH*0.95; w=h*ASPECT; } else { w=aW*0.95; h=w/ASPECT; }
+    return {w:Math.floor(w),h:Math.floor(h)};
+  }
+
+  p.setup=function() {
+    const sz=computeCanvasSize();
+    canvasW=sz.w; canvasH=sz.h;
+    const cnv=p.createCanvas(canvasW,canvasH);
+    cnv.parent('canvas-container');
+    ctx=cnv.elt.getContext('2d');
+    p.noLoop();
+
+    // build initial flow field
+    if (terrainFF) { updateActiveFF(); } else if (terrainData) { terrainFF=buildTerrainFF(terrainData); updateActiveFF(); }
+
+    buildSpawnTable();
+    particles=[];
+    for (let i=0;i<CONFIG.numParticles;i++) particles.push(new Particle(true));
+    ctx.fillStyle='#000'; ctx.fillRect(0,0,canvasW,canvasH);
+
+    buildPaletteGrid();
+    wireSliders();
+    if (citiesData.length) initCityLabels();
+    updateYearDisplay();
+
+    requestAnimationFrame(rafLoop);
+  };
+
+  function rafLoop(ts) {
+    requestAnimationFrame(rafLoop);
+    if (ts-lastTime<FRAME_MS) return;
+    lastTime=ts-(ts-lastTime)%FRAME_MS;
+    drawFrame();
+  }
+
+  function drawFrame() {
+    breatheT++; noiseTime+=0.004;
+
+    // advance timeline
+    if (isPlaying && yearIdx < YEARS.length-1) {
+      yearFrac+=yearSpeed;
+      if (yearFrac>=1) {
+        yearFrac=0; yearIdx++;
+        updateYearDisplay(); updateActiveFF();
+        buildSpawnTable();   // rebuild spawn table for new year
+        yearFlash=1.0;       // trigger flash
+      }
+      if (breatheT%4===0) updateActiveFF();
+    }
+
+    if (needClear) { ctx.fillStyle='#000'; ctx.fillRect(0,0,canvasW,canvasH); needClear=false; }
+    if (needRespawn) {
+      buildSpawnTable();
+      particles=[]; for (let i=0;i<CONFIG.numParticles;i++) particles.push(new Particle(true));
+      needRespawn=false;
+    }
+    if (!activeFF && terrainData) { terrainFF=buildTerrainFF(terrainData); updateActiveFF(); }
+
+    const breathe = 0.5+0.5*Math.sin((breatheT/CONFIG.breathePeriod)*Math.PI*2);
+
+    // year-transition flash — brief white pulse
+    yearFlash *= 0.88;
+    if (yearFlash > 0.01) {
+      ctx.fillStyle=`rgba(255,255,255,${yearFlash*0.06})`;
+      ctx.fillRect(0,0,canvasW,canvasH);
+    }
+
+    // background fade — lighter fade = longer trails
+    ctx.fillStyle=`rgba(0,0,0,${(CONFIG.bgFade+breathe*3)/255})`;
+    ctx.fillRect(0,0,canvasW,canvasH);
+
+    // update particles
+    for (const pt of particles) pt.update(breathe,noiseTime);
+
+    // ── BATCH DRAW — alpha and weight now driven by pt.weight (= sqrt(pop)) ──
+    const buckets=new Map();
+    for (const pt of particles) {
+      const lr = pt.life/pt.maxLife;
+      const lifeCurve = Math.sin(lr*Math.PI);
+
+      // alpha: low-pop particles nearly invisible, high-pop burn bright
+      let alpha;
+      if (modeUsePopulation) {
+        // minimum visibility for low-pop, strong boost for high-pop
+        const popAlpha = 0.05 + pt.weight * 0.95;
+        alpha = lifeCurve * popAlpha * (0.6 + 0.4*breathe);
+      } else {
+        alpha = lifeCurve * (0.5 + 0.5*breathe);
+      }
+
+      if (alpha < 0.008) continue;
+
+      const c = getParticleColor(pt);
+      const aQ = Math.round(alpha*10)/10;
+      const key = `${c[0]},${c[1]},${c[2]}_${aQ}`;
+      if (!buckets.has(key)) buckets.set(key,{r:c[0],g:c[1],b:c[2],alpha:aQ,pts:[],coast:pt.isCoast});
+      buckets.get(key).pts.push(pt);
+    }
+
+    for (const [,bkt] of buckets) {
+      const {r,g,b,alpha,pts,coast}=bkt;
+      for (let gl=CONFIG.glowLayers;gl>=1;gl--) {
+        // stroke weight also scales with population weight
+        const baseW = coast ? 1.8 : 1.0;
+        const aScl  = ((CONFIG.glowLayers-gl+1)/CONFIG.glowLayers)*0.8*(coast?1.3:1.0);
+        ctx.strokeStyle=`rgba(${r},${g},${b},${Math.min(1,alpha*aScl).toFixed(3)})`;
+        ctx.beginPath();
+        for (const pt of pts) {
+          ctx.lineWidth = baseW * gl * (modeUsePopulation ? 0.6 + pt.weight*1.4 : 1.0);
+          ctx.moveTo(pt.px,pt.py); ctx.lineTo(pt.x,pt.y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // vignette
+    const vig=ctx.createRadialGradient(canvasW/2,canvasH/2,Math.min(canvasW,canvasH)*0.3,canvasW/2,canvasH/2,Math.max(canvasW,canvasH)*0.75);
+    vig.addColorStop(0,'rgba(0,0,0,0)');
+    vig.addColorStop(1,`rgba(0,0,0,${0.5+0.08*breathe})`);
+    ctx.fillStyle=vig; ctx.fillRect(0,0,canvasW,canvasH);
+  }
+
+  p.keyPressed=function() {
+    if (p.key==='s'||p.key==='S') saveSnapshot();
+    if (p.key==='r'||p.key==='R') toggleRecord();
+    if (p.key===' ')              togglePlay();
+    if (p.key==='c'||p.key==='C') clearCanvas();
+  };
+}, 'canvas-container');
+</script>
+</body>
+</html>
