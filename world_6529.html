@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Universe 6529 — Flow</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
 
@@ -249,6 +250,7 @@
     <button class="action-btn" onclick="regenWorld()">Regenerate Terrain</button>
     <button class="action-btn" onclick="clearCanvas()">Clear Canvas</button>
     <button class="action-btn" onclick="saveSnapshot()">Save PNG Snapshot</button>
+    <button class="action-btn" id="btn-record-frames" onclick="startFrameExport()">🎞 Export Frames (ZIP)</button>
     <button class="action-btn" onclick="respawnParticles()">Respawn Particles</button>
   </div>
 </div>
@@ -376,6 +378,53 @@ let p5instance = null;
 let canvasW = 0, canvasH = 0;
 let needRespawn = false, needClear = false, needBlocksRedraw = false;
 let pendingParticleCount = null;
+
+// ── lag-free frame export (renders each frame to a zip, stitch with ffmpeg) ──
+let frameExportMode = false;
+let frameExportZip = null;
+let frameExportCount = 0;
+let frameExportTotal = 30 * 15;
+let frameExportFps = 30;
+
+function startFrameExport() {
+  if (frameExportMode) return;
+  if (typeof JSZip === 'undefined') { alert('Frame export library still loading — try again in a second.'); return; }
+  let secs = parseInt(prompt('Clip length in seconds? (frames = seconds × 30fps)', '15'), 10);
+  if (!secs || secs < 1) secs = 15;
+  frameExportFps = 30;
+  frameExportTotal = secs * frameExportFps;
+  frameExportZip = new JSZip();
+  frameExportCount = 0;
+  frameExportMode = true;
+  const b = document.getElementById('btn-record-frames');
+  if (b) b.textContent = `Exporting 0/${frameExportTotal}…`;
+}
+
+function captureExportFrame() {
+  if (!frameExportMode) return;
+  frameExportCount++;
+  const b = document.getElementById('btn-record-frames');
+  if (frameExportCount >= frameExportTotal) {
+    frameExportMode = false;
+    if (b) b.textContent = 'Zipping frames…';
+    frameExportZip.generateAsync({ type: 'blob' }, meta => {
+      if (b) b.textContent = `Zipping ${meta.percent.toFixed(0)}%…`;
+    }).then(blob => {
+      const a = document.createElement('a');
+      a.download = 'frames.zip';
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      if (b) b.textContent = '🎞 Export Frames (ZIP)';
+      alert(`Done! ${frameExportTotal} frames zipped.\n\nUnzip, then stitch with:\nffmpeg -r ${frameExportFps} -i frame_%04d.jpg -c:v libx264 -pix_fmt yuv420p -crf 16 output.mp4`);
+    });
+  } else {
+    if (p5instance) {
+      const dataURL = p5instance.canvas.toDataURL('image/jpeg', 0.92);
+      frameExportZip.file(`frame_${String(frameExportCount).padStart(4,'0')}.jpg`, dataURL.split(',')[1], { base64: true });
+      if (b) b.textContent = `Exporting ${frameExportCount}/${frameExportTotal}…`;
+    }
+  }
+}
 
 // ── build glyph mask by rasterizing the word into the grid ──
 function buildGlyphMask(word) {
@@ -847,6 +896,8 @@ new p5(function(p) {
       p.rect(0,0,padX,canvasH); p.rect(canvasW-padX,0,padX,canvasH);
       p.rect(padX,0,canvasW-2*padX,padY); p.rect(padX,canvasH-padY,canvasW-2*padX,padY);
     }
+
+    captureExportFrame();
   };
 
   p.windowResized = function() {
