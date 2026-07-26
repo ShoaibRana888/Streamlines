@@ -1,7 +1,7 @@
 [build]
   publish = "."
 
-# Static site — no build step. Serve the Streamlines gallery at the root URL.
+# Static site — no build step. Serve the Driftlands gallery at the root URL.
 [[redirects]]
   from = "/"
   to = "/gallery.html"
